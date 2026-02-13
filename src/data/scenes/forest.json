@@ -1,0 +1,334 @@
+[
+  {
+    "id": "forest_clearing",
+    "text": "The path winds through towering oaks and thick underbrush before opening into a sunlit clearing. The air smells of pine and wildflowers.\n\nA weathered wooden sign stands at a fork in the path:\n  — North: \"Old Bridge\"\n  — East: \"Merchant's Camp\"\n\nYou also notice faint blue light pulsing from beneath a pile of leaves near the sign.",
+    "choices": [
+      {
+        "text": "Investigate the blue light",
+        "next": "forest_gem"
+      },
+      {
+        "text": "Head north to the Old Bridge",
+        "next": "forest_wolf_path"
+      },
+      {
+        "text": "Head east to the Merchant's Camp",
+        "next": "forest_merchant"
+      }
+    ],
+    "onEnter": {
+      "setFlag": { "visited_clearing": true }
+    }
+  },
+  {
+    "id": "forest_gem",
+    "text": "You brush aside the leaves and find a brilliant blue gemstone, about the size of a walnut. It pulses with a soft inner light, warm to the touch.\n\nYou have no idea what it is, but it feels important.",
+    "choices": [
+      {
+        "text": "Head north to the Old Bridge",
+        "next": "forest_bridge"
+      },
+      {
+        "text": "Head east to the Merchant's Camp",
+        "next": "forest_merchant"
+      }
+    ],
+    "onEnter": {
+      "giveItem": "blue_gem"
+    }
+  },
+  {
+    "id": "forest_merchant",
+    "text": "You find a small camp tucked between the trees. A cheerful woman in a traveling cloak sits by a fire, roasting something that smells wonderful.\n\n\"Ah, a traveler! You look like you've had a rough day,\" she says with a grin. \"I'm Mira. I trade in useful things. Take a look.\"\n\nShe gestures to a blanket laid with goods — a solid iron sword catches your eye.",
+    "choices": [
+      {
+        "text": "Trade the blue gem for the iron sword",
+        "next": "forest_merchant_traded",
+        "requireItem": "blue_gem",
+        "consumeItem": true
+      },
+      {
+        "text": "\"Maybe later. What can you tell me about this area?\"",
+        "next": "forest_merchant_talk"
+      },
+      {
+        "text": "Head back to the clearing",
+        "next": "forest_clearing"
+      }
+    ],
+    "onEnter": {
+      "setFlag": { "met_merchant": true }
+    }
+  },
+  {
+    "id": "forest_merchant_traded",
+    "text": "Mira's eyes widen when she sees the gem. \"Now THAT is something special. Here, the sword is yours — and take this potion too. You'll need it where you're going.\"\n\nShe hands you a well-crafted iron sword and a health potion.",
+    "choices": [
+      {
+        "text": "\"Where am I going exactly?\"",
+        "next": "forest_merchant_talk"
+      },
+      {
+        "text": "Thank her and head to the Old Bridge",
+        "next": "forest_bridge"
+      }
+    ],
+    "onEnter": {
+      "giveItem": ["iron_sword", "health_potion"]
+    }
+  },
+  {
+    "id": "forest_merchant_talk",
+    "text": "Mira leans in. \"The Old Bridge to the north — it crosses the Ashwynne River. Beyond it lies the village of Thornwall. Or what's left of it.\"\n\nShe pauses. \"Strange things have been happening there. People going missing. Shadows moving at night. The bridge guardian won't let anyone cross without proving their worth.\"\n\nShe gives you a knowing look. \"You seem like the capable sort. Maybe you'll figure it out.\"",
+    "choices": [
+      {
+        "text": "Head north to the Old Bridge",
+        "next": "forest_bridge"
+      },
+      {
+        "text": "\"Do you have anything else for trade?\"",
+        "next": "forest_merchant"
+      }
+    ],
+    "onEnter": {
+      "setFlag": { "knows_about_thornwall": true }
+    }
+  },
+  {
+    "id": "forest_bridge",
+    "text": "The path narrows as the sound of rushing water grows louder. You emerge at the edge of a deep ravine. A stone bridge arches over the river far below — old but sturdy.\n\nIn the middle of the bridge stands a tall stone statue of a knight. As you approach, its eyes glow faintly and a deep voice rumbles:\n\n\"NONE SHALL PASS WITHOUT PROVING THEIR STRENGTH.\"",
+    "choices": [
+      {
+        "text": "Try to push past the statue by force",
+        "next": "forest_bridge_success",
+        "check": { "stat": "strength", "dc": 14 },
+        "fail": "forest_bridge_fail"
+      },
+      {
+        "text": "Look for another way across",
+        "next": "forest_bridge_climb",
+        "check": { "stat": "agility", "dc": 12 },
+        "fail": "forest_bridge_fall"
+      },
+      {
+        "text": "Examine the statue for a weakness",
+        "next": "forest_bridge_puzzle",
+        "check": { "stat": "intelligence", "dc": 10 },
+        "fail": "forest_bridge_confused"
+      },
+      {
+        "text": "Use the old key on the statue's base",
+        "next": "forest_bridge_key",
+        "requireItem": "old_key",
+        "consumeItem": true,
+        "hidden": true
+      },
+      {
+        "text": "Head back to the clearing",
+        "next": "forest_clearing"
+      }
+    ]
+  },
+  {
+    "id": "forest_bridge_success",
+    "text": "You brace yourself and shove against the stone knight with all your might. Cracks spiderweb across its surface. With a grinding roar, it crumbles to the side, clearing the path.\n\n\"WORTHY,\" the fading voice echoes.\n\nThe way across the bridge is open.",
+    "choices": [
+      {
+        "text": "Cross the bridge",
+        "next": "forest_beyond"
+      }
+    ],
+    "onEnter": {
+      "xp": 20,
+      "setFlag": { "bridge_cleared": true }
+    }
+  },
+  {
+    "id": "forest_bridge_fail",
+    "text": "You throw yourself against the statue but it doesn't budge. A stone arm swings out and knocks you back. Pain shoots through your ribs.\n\n\"UNWORTHY,\" the voice booms.\n\nYou stagger to your feet. Maybe you need a different approach — or to come back stronger.",
+    "choices": [
+      {
+        "text": "Try the bridge again",
+        "next": "forest_bridge"
+      },
+      {
+        "text": "Head back to the clearing",
+        "next": "forest_clearing"
+      }
+    ],
+    "onEnter": {
+      "damage": 15
+    }
+  },
+  {
+    "id": "forest_bridge_climb",
+    "text": "You spot some vines hanging over the ravine edge. Moving quickly, you swing underneath the bridge and climb across the underside, bypassing the statue entirely.\n\nYou pull yourself up on the other side, dusty but triumphant. The statue's eyes dim — it doesn't seem to care about the direction you came from.",
+    "choices": [
+      {
+        "text": "Continue onward",
+        "next": "forest_beyond"
+      }
+    ],
+    "onEnter": {
+      "xp": 15,
+      "setFlag": { "bridge_cleared": true }
+    }
+  },
+  {
+    "id": "forest_bridge_fall",
+    "text": "You try to climb under the bridge but your grip slips on the wet stone. You fall — but only a few feet, landing on a narrow ledge. Your heart pounds as you scramble back up to solid ground.\n\nThe statue stares at you impassively.",
+    "choices": [
+      {
+        "text": "Try the bridge again",
+        "next": "forest_bridge"
+      },
+      {
+        "text": "Head back to the clearing",
+        "next": "forest_clearing"
+      }
+    ],
+    "onEnter": {
+      "damage": 10
+    }
+  },
+  {
+    "id": "forest_bridge_puzzle",
+    "text": "You study the statue carefully. At its base, you notice a small keyhole hidden beneath years of moss. There's also an inscription in old script:\n\n\"Strength alone does not make a hero. The clever find the way.\"\n\nInteresting. If you had the right key...",
+    "choices": [
+      {
+        "text": "Use the old key",
+        "next": "forest_bridge_key",
+        "requireItem": "old_key",
+        "consumeItem": true
+      },
+      {
+        "text": "Try forcing past the statue anyway",
+        "next": "forest_bridge_success",
+        "check": { "stat": "strength", "dc": 14 },
+        "fail": "forest_bridge_fail"
+      },
+      {
+        "text": "Head back to the clearing",
+        "next": "forest_clearing"
+      }
+    ],
+    "onEnter": {
+      "xp": 5,
+      "setFlag": { "found_keyhole": true }
+    }
+  },
+  {
+    "id": "forest_bridge_confused",
+    "text": "You walk around the statue, looking for anything unusual, but nothing stands out. The stone is weathered and ancient — you can't make sense of the faded carvings.\n\nThe statue's eyes continue to glow, waiting.",
+    "choices": [
+      {
+        "text": "Try forcing past the statue",
+        "next": "forest_bridge_success",
+        "check": { "stat": "strength", "dc": 14 },
+        "fail": "forest_bridge_fail"
+      },
+      {
+        "text": "Head back to the clearing",
+        "next": "forest_clearing"
+      }
+    ]
+  },
+  {
+    "id": "forest_bridge_key",
+    "text": "You kneel and insert the old key into the hidden keyhole. It turns with a satisfying click.\n\nThe statue shudders. Its eyes shift from threatening red to calm blue. The stone knight steps aside with a bow, clearing the path.\n\n\"CLEVER ONE. YOU MAY PASS.\"\n\nA small compartment opens in the statue's base, revealing a lucky charm.",
+    "choices": [
+      {
+        "text": "Take the charm and cross the bridge",
+        "next": "forest_beyond"
+      }
+    ],
+    "onEnter": {
+      "giveItem": "lucky_charm",
+      "xp": 30,
+      "gold": 25,
+      "setFlag": { "bridge_cleared": true }
+    }
+  },
+  {
+    "id": "forest_beyond",
+    "text": "You cross the bridge. The forest thins on the other side, and in the distance you can see wisps of smoke rising above the treetops — a village.\n\nThornwall awaits.\n\n— End of Demo —\n\nThank you for playing! This is where the demo content ends. The full game would continue with the Thornwall village and its mysteries.",
+    "choices": [],
+    "onEnter": {
+      "setFlag": { "reached_thornwall": true },
+      "xp": 10
+    }
+  },
+  {
+    "id": "forest_wolf_path",
+    "text": "You take the north path. The trees grow thicker here, blocking out most of the sunlight. Branches creak overhead.\n\nSuddenly, you hear a low growl. A pair of yellow eyes gleams from the underbrush. A forest wolf steps onto the path, teeth bared.",
+    "choices": [
+      {
+        "text": "Stand your ground and fight",
+        "next": "forest_wolf_fight"
+      },
+      {
+        "text": "Try to scare it off with a loud shout",
+        "next": "forest_wolf_scare",
+        "check": { "stat": "strength", "dc": 15 },
+        "fail": "forest_wolf_fight"
+      },
+      {
+        "text": "Back away slowly toward the clearing",
+        "next": "forest_clearing"
+      }
+    ]
+  },
+  {
+    "id": "forest_wolf_fight",
+    "text": "The wolf lunges!",
+    "choices": [],
+    "onEnter": {
+      "combat": {
+        "enemyId": "forest_wolf",
+        "victoryScene": "forest_wolf_victory",
+        "defeatScene": "forest_wolf_defeat"
+      }
+    }
+  },
+  {
+    "id": "forest_wolf_victory",
+    "text": "The wolf collapses with a final whimper and goes still. You catch your breath, hands shaking slightly. That was close.\n\nThe path ahead is clear now. You can see the ravine and the Old Bridge in the distance.",
+    "choices": [
+      {
+        "text": "Continue to the Old Bridge",
+        "next": "forest_bridge"
+      }
+    ],
+    "onEnter": {
+      "setFlag": { "defeated_wolf": true },
+      "gold": 5
+    }
+  },
+  {
+    "id": "forest_wolf_defeat",
+    "text": "The world goes dark as the wolf's jaws close around your arm. When you come to, you're lying at the edge of the clearing. Someone — or something — must have dragged you back.\n\nYour wounds are painful but not fatal. You'll need to find another way, or prepare better before trying again.",
+    "choices": [
+      {
+        "text": "Rest and recover",
+        "next": "forest_clearing"
+      }
+    ],
+    "onEnter": {
+      "heal": 30
+    }
+  },
+  {
+    "id": "forest_wolf_scare",
+    "text": "You let out a thunderous shout, slamming your foot against the ground. The wolf flinches, ears flat, then turns tail and bolts into the undergrowth.\n\nThe path ahead is clear.",
+    "choices": [
+      {
+        "text": "Continue to the Old Bridge",
+        "next": "forest_bridge"
+      }
+    ],
+    "onEnter": {
+      "xp": 10,
+      "setFlag": { "scared_wolf": true }
+    }
+  }
+]

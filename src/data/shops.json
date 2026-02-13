@@ -1,0 +1,37 @@
+[
+  {
+    "id": "weapon_shop",
+    "name": "Rodgar's Forge",
+    "items": [
+      { "itemId": "rusty_sword", "price": 15 },
+      { "itemId": "iron_sword", "price": 50 },
+      { "itemId": "steel_sword", "price": 100 }
+    ]
+  },
+  {
+    "id": "armor_shop",
+    "name": "Bren's Armory",
+    "items": [
+      { "itemId": "leather_armor", "price": 40 },
+      { "itemId": "chain_mail", "price": 120 },
+      { "itemId": "iron_helmet", "price": 35 },
+      { "itemId": "steel_helmet", "price": 60 },
+      { "itemId": "worn_trousers", "price": 20 },
+      { "itemId": "reinforced_trousers", "price": 50 },
+      { "itemId": "leather_boots", "price": 25 },
+      { "itemId": "steel_boots", "price": 50 },
+      { "itemId": "wooden_shield", "price": 30 },
+      { "itemId": "iron_shield", "price": 80 }
+    ]
+  },
+  {
+    "id": "potion_shop",
+    "name": "Yara's Remedies",
+    "items": [
+      { "itemId": "health_potion", "price": 15 },
+      { "itemId": "mana_potion", "price": 15 },
+      { "itemId": "greater_health_potion", "price": 30 },
+      { "itemId": "greater_mana_potion", "price": 30 }
+    ]
+  }
+]

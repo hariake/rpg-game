@@ -1,0 +1,21 @@
+[
+  {
+    "id": "dark_forest_goblins",
+    "title": "Clear the Dark Forest",
+    "description": "Sir Aldric has requested your help clearing the Dark Forest of goblin raiders. Defeat 10 goblins to make the forest safe for travelers once more.",
+    "objectives": [
+      {
+        "type": "kill",
+        "enemyId": "goblin",
+        "required": 10,
+        "label": "Goblins defeated"
+      }
+    ],
+    "rewards": {
+      "xp": 200,
+      "gold": 100,
+      "items": ["steel_sword"]
+    },
+    "turnIn": "knight_aldric_forest"
+  }
+]

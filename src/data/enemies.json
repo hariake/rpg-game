@@ -1,0 +1,84 @@
+[
+  {
+    "id": "goblin",
+    "name": "Goblin",
+    "hp": 35,
+    "stats": { "strength": 7, "agility": 10 },
+    "skills": ["slash"],
+    "loot": {
+      "guaranteed": [
+        { "itemId": "goblin_ear", "minQty": 1, "maxQty": 2 }
+      ],
+      "random": [
+        {
+          "itemId": "health_potion",
+          "chance": 0.5,
+          "minQty": 1,
+          "maxQty": 2,
+          "rarity": "common"
+        },
+        {
+          "itemId": "rusty_dagger",
+          "chance": 0.15,
+          "minQty": 1,
+          "maxQty": 1,
+          "rarity": "uncommon"
+        }
+      ],
+      "rareDrops": [
+        {
+          "itemId": "goblin_chieftain_signet",
+          "chance": 0.02,
+          "minQty": 1,
+          "maxQty": 1,
+          "rarity": "rare"
+        }
+      ]
+    },
+    "xp": 20,
+    "gold": { "min": 8, "max": 20 },
+    "aggroRange": 5,
+    "speed": 1
+  },
+  {
+    "id": "giant_spider",
+    "name": "Giant Spider",
+    "hp": 30,
+    "stats": { "strength": 6, "agility": 14 },
+    "skills": ["poison_bite"],
+    "loot": {
+      "guaranteed": [
+        { "itemId": "spider_silk", "minQty": 1, "maxQty": 3 }
+      ],
+      "random": [
+        {
+          "itemId": "mana_potion",
+          "chance": 0.5,
+          "minQty": 1,
+          "maxQty": 1,
+          "rarity": "common"
+        },
+        {
+          "itemId": "spider_venom",
+          "chance": 0.25,
+          "minQty": 1,
+          "maxQty": 2,
+          "rarity": "uncommon"
+        }
+      ],
+      "rareDrops": [
+        {
+          "itemId": "spider_queen_fang",
+          "chance": 0.01,
+          "minQty": 1,
+          "maxQty": 1,
+          "rarity": "epic"
+        }
+      ]
+    },
+    "xp": 20,
+    "gold": { "min": 3, "max": 10 },
+    "aggroRange": 5,
+    "speed": 1
+  }
+]

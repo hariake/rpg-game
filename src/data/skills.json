@@ -1,0 +1,59 @@
+[
+  {
+    "id": "power_strike",
+    "name": "Power Strike",
+    "description": "A devastating blow. Deals 1.5x weapon damage.",
+    "mpCost": 10,
+    "type": "attack",
+    "multiplier": 1.5,
+    "learnable": true
+  },
+  {
+    "id": "heal_light",
+    "name": "Light Heal",
+    "description": "Restore a small amount of HP.",
+    "mpCost": 8,
+    "type": "heal",
+    "healAmount": 20,
+    "learnable": true
+  },
+  {
+    "id": "poison_strike",
+    "name": "Poison Strike",
+    "description": "Attack and poison the enemy for 3 turns.",
+    "mpCost": 12,
+    "type": "attack_status",
+    "multiplier": 0.8,
+    "statusEffect": { "type": "poison", "turns": 3, "damage": 5 },
+    "learnable": true
+  },
+  {
+    "id": "stun_bash",
+    "name": "Stun Bash",
+    "description": "A heavy blow that stuns the enemy for 1 turn.",
+    "mpCost": 15,
+    "type": "attack_status",
+    "multiplier": 0.6,
+    "statusEffect": { "type": "stun", "turns": 1 },
+    "learnable": true
+  },
+  {
+    "id": "bite",
+    "name": "Bite",
+    "description": "A vicious bite.",
+    "mpCost": 0,
+    "type": "attack",
+    "multiplier": 1.2,
+    "learnable": false
+  },
+  {
+    "id": "poison_bite",
+    "name": "Poison Bite",
+    "description": "A venomous bite that poisons the target.",
+    "mpCost": 0,
+    "type": "attack_status",
+    "multiplier": 0.7,
+    "statusEffect": { "type": "poison", "turns": 3, "damage": 4 },
+    "learnable": false
+  }
+]

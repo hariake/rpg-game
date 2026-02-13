@@ -1,0 +1,99 @@
+[
+  {
+    "id": "intro_wake_up",
+    "text": "You open your eyes. Cold stone presses against your back. The air is damp, and the only light comes from a flickering torch mounted on the wall.\n\nYou're in a small cell. The iron door is slightly ajar — whoever locked you in here didn't do a thorough job. Your head throbs, and you can't remember how you got here.\n\nA rusty sword leans against the wall near the door.",
+    "choices": [
+      {
+        "text": "Take the rusty sword and push the door open",
+        "next": "intro_corridor"
+      },
+      {
+        "text": "Leave the sword and sneak out quietly",
+        "next": "intro_corridor_unarmed"
+      }
+    ]
+  },
+  {
+    "id": "intro_corridor",
+    "text": "You grab the rusty sword — it's not much, but the weight of it in your hand is reassuring.\n\nThe door creaks open into a narrow stone corridor. Torches line the walls at uneven intervals. To your left, the passage slopes downward into darkness. To your right, you can see a faint glow — daylight, perhaps.\n\nOn the ground near your feet, you spot a small glass vial filled with red liquid.",
+    "choices": [
+      {
+        "text": "Pick up the vial and head toward the light",
+        "next": "intro_exit"
+      },
+      {
+        "text": "Pick up the vial and explore the dark passage",
+        "next": "intro_dark_passage"
+      },
+      {
+        "text": "Ignore the vial and head toward the light",
+        "next": "intro_exit"
+      }
+    ],
+    "onEnter": {
+      "giveItem": "rusty_sword"
+    }
+  },
+  {
+    "id": "intro_corridor_unarmed",
+    "text": "You slip through the door without a weapon. Stealth might serve you better than a dull blade anyway.\n\nThe corridor stretches in two directions. To your left, darkness. To your right, a faint glow — could be daylight.\n\nA small glass vial of red liquid sits on the ground nearby.",
+    "choices": [
+      {
+        "text": "Pick up the vial and head toward the light",
+        "next": "intro_exit"
+      },
+      {
+        "text": "Pick up the vial and explore the dark passage",
+        "next": "intro_dark_passage"
+      },
+      {
+        "text": "Ignore the vial and head toward the light",
+        "next": "intro_exit"
+      }
+    ]
+  },
+  {
+    "id": "intro_dark_passage",
+    "text": "You pocket the vial and venture into the darkness. The air grows colder with each step.\n\nAfter a minute of careful walking, the passage opens into a small chamber. An old wooden chest sits against the far wall. Cobwebs cover everything.\n\nYou also notice scratch marks on the walls — something with claws has been here.",
+    "choices": [
+      {
+        "text": "Open the chest",
+        "next": "intro_chest_opened"
+      },
+      {
+        "text": "This feels dangerous. Head back toward the light.",
+        "next": "intro_exit"
+      }
+    ],
+    "onEnter": {
+      "giveItem": "health_potion"
+    }
+  },
+  {
+    "id": "intro_chest_opened",
+    "text": "You pry open the chest. Inside you find a worn leather armor and a tarnished iron key. Not bad for a dungeon find.\n\nA growl echoes from deeper in the passage. Time to leave.",
+    "choices": [
+      {
+        "text": "Take the gear and hurry toward the light",
+        "next": "intro_exit"
+      }
+    ],
+    "onEnter": {
+      "giveItem": ["leather_armor", "old_key"],
+      "gold": 10
+    }
+  },
+  {
+    "id": "intro_exit",
+    "text": "You follow the corridor toward the light. The passage ends at a heavy wooden door — but it's already cracked open. Warm sunlight spills through the gap.\n\nYou push through and step outside. You're standing at the edge of a dense forest. Behind you, the entrance to an old stone ruin disappears into the hillside.\n\nA dirt path leads into the trees. The birds are singing. For the first time since waking up, you feel something like hope.",
+    "choices": [
+      {
+        "text": "Follow the path into the forest",
+        "next": "forest_clearing"
+      }
+    ],
+    "onEnter": {
+      "setFlag": { "escaped_dungeon": true }
+    }
+  }
+]

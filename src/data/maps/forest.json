@@ -1,0 +1,165 @@
+{
+  "id": "forest",
+  "name": "The Forest",
+  "width": 30,
+  "height": 25,
+  "playerStart": { "x": 15, "y": 1 },
+  "tiles": [
+    [4,4,4,4,4,4,4,4,4,4,4,4,4,4,6,6,4,4,4,4,4,4,4,4,4,4,4,4,4,4],
+    [4,3,3,3,3,4,4,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,4,4,3,3,3,3,3,4],
+    [4,3,3,3,3,3,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,3,3,3,3,3,3,4],
+    [4,3,3,3,4,4,3,3,4,3,3,3,3,3,6,6,3,3,3,4,4,3,3,3,3,3,3,3,3,4],
+    [4,3,3,4,4,4,4,3,4,4,3,3,3,3,6,6,3,3,4,4,4,4,3,3,3,3,3,3,3,4],
+    [4,3,3,3,4,4,3,3,3,3,3,3,3,3,6,6,3,3,3,4,4,3,3,3,3,4,4,3,3,4],
+    [4,3,3,3,3,3,3,3,3,3,3,4,3,3,6,6,3,3,3,3,3,3,3,3,4,4,4,3,3,4],
+    [4,4,3,3,3,3,3,3,3,3,4,4,3,3,6,6,3,3,3,3,3,4,4,3,3,4,3,3,3,4],
+    [4,3,3,3,3,3,3,3,3,3,3,3,6,6,6,3,6,6,6,3,3,3,3,3,3,3,3,3,3,4],
+    [4,3,3,3,3,4,3,3,3,3,3,6,6,3,3,3,3,3,6,6,3,3,3,3,3,3,3,3,3,4],
+    [4,3,3,3,4,4,4,3,3,3,3,6,3,3,3,3,3,3,3,6,3,3,3,3,3,4,3,3,3,4],
+    [4,3,3,3,3,4,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,4,4,3,3,4,3,3,4],
+    [4,3,3,3,3,3,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,4,3,3,3,3,3,4],
+    [4,4,3,3,3,3,3,3,3,3,3,4,3,3,6,6,3,3,4,3,3,3,3,3,3,3,3,3,4,4],
+    [4,3,3,3,3,3,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,3,3,3,3,3,3,4],
+    [4,3,3,3,3,4,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,3,4,3,3,3,3,4],
+    [4,3,3,3,4,4,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,3,4,4,3,3,3,4],
+    [4,5,5,5,5,5,5,5,5,5,5,5,7,7,7,7,7,7,5,5,5,5,5,5,5,5,5,5,5,4],
+    [4,3,3,3,3,3,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,3,3,3,3,3,3,4],
+    [4,3,3,3,3,3,4,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,4,3,3,3,3,3,3,4],
+    [4,3,3,3,3,4,4,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,4,4,3,3,3,3,3,4],
+    [4,3,3,3,3,3,3,3,3,3,3,4,3,3,6,6,3,3,4,3,3,3,3,3,3,3,3,3,3,4],
+    [4,3,3,3,3,3,3,3,3,3,3,3,3,3,6,6,3,3,3,3,3,3,3,3,3,3,3,3,3,4],
+    [4,3,3,3,3,3,3,3,3,3,4,3,3,3,6,6,3,3,3,4,3,3,3,3,3,3,3,3,3,4],
+    [4,4,4,4,4,4,4,4,4,4,4,4,4,4,6,6,4,4,4,4,4,4,4,4,4,4,4,4,4,4]
+  ],
+  "entities": [
+    {
+      "type": "trigger",
+      "id": "forest_entrance",
+      "x": 15,
+      "y": 1,
+      "once": true,
+      "dialogue": "You step into a vast forest. Towering oaks stretch in every direction. A dirt path winds south toward what looks like a clearing.\n\nThe air smells of pine and wildflowers."
+    },
+    {
+      "type": "trigger",
+      "id": "forest_to_dungeon",
+      "x": 15,
+      "y": 0,
+      "dialogue": "You head back into the dungeon...",
+      "transition": { "map": "dungeon", "x": 9, "y": 13 }
+    },
+    {
+      "type": "trigger",
+      "id": "forest_to_dungeon_2",
+      "x": 14,
+      "y": 0,
+      "dialogue": "You head back into the dungeon...",
+      "transition": { "map": "dungeon", "x": 9, "y": 13 }
+    },
+    {
+      "type": "trigger",
+      "id": "clearing_sign",
+      "x": 15,
+      "y": 9,
+      "dialogue": "A weathered wooden sign stands at the crossing:\n  North: \"Dungeon Entrance\"\n  South: \"Old Bridge — Arddiff\"\n\nYou notice faint blue light pulsing from nearby."
+    },
+    {
+      "type": "item",
+      "id": "blue_gem_pickup",
+      "x": 17,
+      "y": 8,
+      "itemId": "blue_gem",
+      "dialogue": "You brush aside the leaves and find a brilliant blue gemstone. It pulses with a soft inner light, warm to the touch."
+    },
+    {
+      "type": "npc",
+      "id": "merchant_mira",
+      "x": 25,
+      "y": 9,
+      "name": "Mira the Merchant",
+      "dialogue": "\"Ah, a traveler! I'm Mira. I trade in useful things.\"\n\nShe gestures to a blanket laid with goods.",
+      "choices": [
+        {
+          "text": "Trade the blue gem for an iron sword",
+          "requireItem": "blue_gem",
+          "consumeItem": true,
+          "dialogue": "Mira's eyes widen. \"Now THAT is something special. Here, the sword is yours — and take this potion too.\"\n\nShe hands you a well-crafted iron sword and a health potion.",
+          "effects": { "giveItem": ["iron_sword", "health_potion"], "setFlag": { "traded_gem": true } }
+        },
+        {
+          "text": "Ask about the area",
+          "dialogue": "\"The Old Bridge to the south crosses the Ashwynne River. Beyond it lies the town of Arddiff. Strange things have been happening there. People going missing. Shadows moving at night.\"\n\nShe gives you a knowing look.",
+          "effects": { "setFlag": { "knows_about_arddiff": true } }
+        },
+        {
+          "text": "Leave",
+          "dialogue": ""
+        }
+      ]
+    },
+    {
+      "type": "enemy",
+      "id": "goblin_1",
+      "x": 7,
+      "y": 15,
+      "enemyId": "goblin",
+      "dialogue": "A goblin leaps out from behind a bush, waving a crude knife!"
+    },
+    {
+      "type": "enemy",
+      "id": "bridge_goblin",
+      "x": 14,
+      "y": 17,
+      "enemyId": "goblin",
+      "dialogue": "A goblin stands on the bridge, blocking your way. It snarls and raises its weapon!"
+    },
+    {
+      "type": "enemy",
+      "id": "spider_forest",
+      "x": 3,
+      "y": 10,
+      "enemyId": "giant_spider",
+      "dialogue": "A giant spider drops from the canopy above!"
+    },
+    {
+      "type": "item",
+      "id": "forest_potion",
+      "x": 2,
+      "y": 2,
+      "itemId": "health_potion",
+      "dialogue": "You find a health potion hidden among the roots of an old tree."
+    },
+    {
+      "type": "item",
+      "id": "mana_pot_forest",
+      "x": 27,
+      "y": 3,
+      "itemId": "mana_potion",
+      "dialogue": "A mana potion glimmers beneath a bush."
+    },
+    {
+      "type": "item",
+      "id": "leather_armor_find",
+      "x": 10,
+      "y": 5,
+      "itemId": "leather_armor",
+      "dialogue": "You find a worn but serviceable leather armor hanging from a branch. Someone must have left it behind."
+    },
+    {
+      "type": "trigger",
+      "id": "forest_to_arddiff",
+      "x": 14,
+      "y": 24,
+      "dialogue": "The forest thins as you follow the path south. Wisps of smoke rise above the treetops — a town lies ahead.",
+      "transition": { "map": "arddiff", "x": 19, "y": 33 }
+    },
+    {
+      "type": "trigger",
+      "id": "forest_to_arddiff_2",
+      "x": 15,
+      "y": 24,
+      "dialogue": "The forest thins as you follow the path south. Wisps of smoke rise above the treetops — a town lies ahead.",
+      "transition": { "map": "arddiff", "x": 20, "y": 33 }
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "id": "dungeon",
+  "name": "The Dungeon",
+  "width": 20,
+  "height": 15,
+  "playerStart": { "x": 3, "y": 7 },
+  "tiles": [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,9,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,1,1,9,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,9,1,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+    [1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1]
+  ],
+  "entities": [
+    {
+      "type": "item",
+      "id": "old_key",
+      "x": 17,
+      "y": 2,
+      "itemId": "old_key",
+      "dialogue": "You found an old rusty key on the ground."
+    },
+    {
+      "type": "item",
+      "id": "health_pot_dungeon",
+      "x": 2,
+      "y": 11,
+      "itemId": "health_potion",
+      "dialogue": "You found a health potion tucked in the corner."
+    },
+    {
+      "type": "trigger",
+      "id": "wake_up_text",
+      "x": 3,
+      "y": 7,
+      "once": true,
+      "dialogue": "You wake up on a cold stone floor. Your head throbs. You have no memory of how you got here.\n\nThe dungeon is dim, lit only by a faint glow from the corridor. You need to find a way out.",
+      "effects": { "setFlag": { "woke_up": true } }
+    },
+    {
+      "type": "trigger",
+      "id": "locked_bars",
+      "x": 3,
+      "y": 5,
+      "requireItem": "old_key",
+      "consumeItem": true,
+      "dialogue": "You insert the old key into the lock. It turns with a rusty click. The bars swing open!",
+      "dialogueBlocked": "The iron bars block your way. You need a key to get through.",
+      "effects": { "setFlag": { "cell_unlocked": true }, "removeTile": { "x": 3, "y": 5, "newTile": 0 } }
+    },
+    {
+      "type": "trigger",
+      "id": "rusty_sword_find",
+      "x": 8,
+      "y": 1,
+      "once": true,
+      "dialogue": "You find a rusty sword leaning against the wall. It's not much, but it's better than nothing.",
+      "effects": { "giveItem": "rusty_sword" }
+    },
+    {
+      "type": "trigger",
+      "id": "dungeon_exit",
+      "x": 9,
+      "y": 14,
+      "dialogue": "You push through the heavy door. Fresh air hits your face. You're outside!\n\nA dense forest stretches before you. The dungeon looms behind.",
+      "effects": { "setFlag": { "escaped_dungeon": true } },
+      "transition": { "map": "forest", "x": 15, "y": 1 }
+    },
+    {
+      "type": "trigger",
+      "id": "map_find",
+      "x": 17,
+      "y": 12,
+      "once": true,
+      "dialogue": "You find an old crumpled map on a skeleton. It shows the layout of a forest with a town called 'Arddiff' marked to the south.",
+      "effects": { "giveItem": "old_map", "xp": 5 }
+    },
+    {
+      "type": "enemy",
+      "id": "spider_1",
+      "x": 12,
+      "y": 7,
+      "enemyId": "giant_spider",
+      "dialogue": "A giant spider drops from the ceiling!"
+    }
+  ]
+}
