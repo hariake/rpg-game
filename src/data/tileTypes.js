@@ -29,7 +29,17 @@ const TILE_TYPES = {
   20: { name: 'shore_right',       color: '#c9a667', walkable: false, sprite: '/sprites/shore_right.png' },
   21: { name: 'bridge_horizontal', color: '#7a6a4a', walkable: true,  sprite: '/sprites/bridge_horizontal.png' },
   22: { name: 'bridge_vertical',    color: '#7a6a4a', walkable: true,  sprite: '/sprites/bridge_vertical.png' },
-  23: { name: 'goblin_tent',      color: '#5a4a6a', walkable: false, sprite: '/sprites/goblin_tent.png' },
+  23: { name: 'goblin_tent',        color: '#5a4a6a', walkable: false, sprite: '/sprites/goblin_tent.png' },
+  24: { name: 'log_wall',           color: '#5c4033', walkable: false, sprite: '/sprites/log_wall.png' },
+  25: { name: 'log_wall_left',      color: '#5c4033', walkable: false, sprite: '/sprites/log_wall_left.png' },
+  26: { name: 'log_wall_right',     color: '#5c4033', walkable: false, sprite: '/sprites/log_wall_right.png' },
+  27: { name: 'log_wall_roof',      color: '#4a3023', walkable: false, sprite: '/sprites/log_wall_roof.png' },
+  28: { name: 'log_wall_left_roof', color: '#4a3023', walkable: false, sprite: '/sprites/log_wall_left_roof.png' },
+  29: { name: 'log_wall_right_roof',color: '#4a3023', walkable: false, sprite: '/sprites/log_wall_right_roof.png' },
+  30: { name: 'straw_roof',         color: '#c9a66b', walkable: false, sprite: '/sprites/straw_roof.png' },
+  31: { name: 'straw_roof_left',   color: '#c9a66b', walkable: false, sprite: '/sprites/straw_roof_left.png' },
+  32: { name: 'straw_roof_right',  color: '#c9a66b', walkable: false, sprite: '/sprites/straw_roof_right.png' },
+  33: { name: 'straw_roof_top',    color: '#c9a66b', walkable: false, sprite: '/sprites/straw_roof_top.png' },
 };
 
 // Entity sprite paths and fallback colors

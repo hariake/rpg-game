@@ -137,6 +137,14 @@ export default function Editor() {
       name: 'Structures',
       tiles: [1, 2, 4, 8], // wall, door, tree, bars
     },
+    logWalls: {
+      name: '🪵 Log Walls',
+      tiles: [24, 25, 26, 27, 28, 29], // log_wall, log_wall_left, log_wall_right, log_wall_roof, log_wall_left_roof, log_wall_right_roof
+    },
+    roofs: {
+      name: '🏠 Roofs',
+      tiles: [30, 31, 32], // straw_roof, straw_roof_left, straw_roof_right
+    },
   };
 
   const toggleCategory = (category) => {

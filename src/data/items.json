@@ -253,6 +253,7 @@
     "name": "Goblin Ear",
     "type": "quest",
     "description": "A gross severed goblin ear. Could be useful for someone.",
+    "image": "/images/items/goblin_ear.png",
     "usable": false,
     "equippable": false,
     "stackable": true

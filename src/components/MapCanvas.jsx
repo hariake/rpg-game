@@ -219,17 +219,23 @@ export default function MapCanvas({ animPos, enemyPositions = [] }) {
 
       if (screenX < -TILE_SIZE || screenX > viewW || screenY < -TILE_SIZE || screenY > viewH) continue;
 
-      // Draw loot chest
-      ctx.fillStyle = '#8B6914';
-      ctx.fillRect(screenX + 14, screenY + 18, 36, 28);
-      ctx.strokeStyle = '#5a4a0a';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(screenX + 14, screenY + 18, 36, 28);
-      ctx.lineWidth = 1;
+      // Draw loot pouch sprite
+      const pouchSprite = getSprite('/sprites/misc/pouch.png');
+      if (pouchSprite) {
+        ctx.drawImage(pouchSprite, screenX, screenY, TILE_SIZE, TILE_SIZE);
+      } else {
+        // Fallback: draw loot chest
+        ctx.fillStyle = '#8B6914';
+        ctx.fillRect(screenX + 14, screenY + 18, 36, 28);
+        ctx.strokeStyle = '#5a4a0a';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(screenX + 14, screenY + 18, 36, 28);
+        ctx.lineWidth = 1;
 
-      // Gold lock
-      ctx.fillStyle = '#FFD700';
-      ctx.fillRect(screenX + 30, screenY + 26, 10, 10);
+        // Gold lock
+        ctx.fillStyle = '#FFD700';
+        ctx.fillRect(screenX + 30, screenY + 26, 10, 10);
+      }
 
       // Glow effect to indicate it's lootable
       ctx.fillStyle = 'rgba(255, 215, 0, 0.2)';
