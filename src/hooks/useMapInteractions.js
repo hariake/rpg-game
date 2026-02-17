@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useGame, getItemDef } from './useGameState';
+import { useGame, getItemDef, getQuestDef } from './useGameState';
 import { useCombat } from './useCombat';
 import { getMapData } from '../components/MapCanvas';
 
@@ -59,7 +59,7 @@ export function useMapInteractions() {
     }
   }, [dispatch, currentMap]);
 
-  const handleStepOnTile = useCallback((x, y, isBump, fromX, fromY) => {
+  const handleStepOnTile = useCallback((x, y, isBump) => {
     const mapData = getMapData(currentMap);
     if (!mapData) return;
 
@@ -68,13 +68,6 @@ export function useMapInteractions() {
       e => e.x === x && e.y === y && !removedEntities.includes(e.id)
     );
     if (!entity) return;
-
-    // For exit triggers (with connectionId or transition), only trigger when ENTERING the tile
-    const isExitTrigger = entity.type === 'trigger' && (entity.connectionId || entity.transition);
-    if (isExitTrigger && (fromX === undefined || fromY === undefined || (fromX === x && fromY === y))) {
-      // Player spawned on this tile or is already standing on it, don't trigger exit
-      return;
-    }
 
     // --- Item pickup ---
     if (entity.type === 'item') {
@@ -109,7 +102,7 @@ export function useMapInteractions() {
 
     // --- NPC interaction ---
     if (entity.type === 'npc') {
-      // Check for quest turn-in
+      // Check for quest turn-in (new format from NPC quests)
       const completedQuest = state.quests.find(q => {
         if (!q.completed || q.turnedIn) return false;
         // Check if this NPC has this quest (for turn-in)
@@ -117,7 +110,16 @@ export function useMapInteractions() {
         return entity.quests.some(npcQuest => npcQuest.id === q.id && q.mustReturn !== false);
       });
 
-      if (completedQuest) {
+      // Legacy quest turn-in support
+      const legacyCompletedQuest = !completedQuest ? state.quests.find(q => {
+        if (!q.completed || q.turnedIn) return false;
+        const qDef = getQuestDef(q.id);
+        return qDef && qDef.turnIn === entity.id;
+      }) : null;
+
+      const questToTurnIn = completedQuest || legacyCompletedQuest;
+
+      if (questToTurnIn) {
         const rewards = questToTurnIn.rewards || {};
 
         // Give rewards
@@ -171,12 +173,21 @@ export function useMapInteractions() {
           const alreadyHas = state.quests.some(q => q.id === quest.id);
           if (!alreadyHas && quest.title) {
             choices.push({
-              text: quest.title,
+              text:quest.title,
               questChoice: true,
               questData: quest,
               enabled: true,
             });
           }
+        }
+      }
+
+      // Legacy: Check if NPC has a quest to offer (string quest ID)
+      let questId = null;
+      if (typeof entity.quest === 'string') {
+        const alreadyHas = state.quests.some(q => q.id === entity.quest);
+        if (!alreadyHas) {
+          questId = entity.quest;
         }
       }
 
@@ -186,6 +197,7 @@ export function useMapInteractions() {
           text: entity.dialogue,
           choices: choices || [],
           entityId: entity.id,
+          questId,
         },
       });
       return;
@@ -249,32 +261,8 @@ export function useMapInteractions() {
 
       // Show dialogue
       if (entity.dialogue) {
-        // Check for map transition (new connectionId system or old transition system)
-        if (entity.connectionId && entity.targetMap) {
-          // New connection ID system - find matching exit on target map
-          const targetMapData = getMapData(entity.targetMap);
-          const matchingExit = targetMapData?.entities?.find(
-            e => e.connectionId === entity.connectionId && e.x !== undefined && e.y !== undefined
-          );
-
-          if (matchingExit) {
-            dispatch({
-              type: 'SET_DIALOGUE',
-              dialogue: {
-                text: entity.dialogue,
-                onClose: () => {
-                  dispatch({ type: 'CLEAR_DIALOGUE' });
-                  dispatch({ type: 'SET_MAP', mapId: entity.targetMap, x: matchingExit.x, y: matchingExit.y });
-                },
-              },
-            });
-          } else {
-            // No matching exit found - just show dialogue without transition option
-            console.warn(`No exit found with connectionId "${entity.connectionId}" on map "${entity.targetMap}"`);
-            dispatch({ type: 'SET_DIALOGUE', dialogue: { text: entity.dialogue + ' (Connection not found!)' } });
-          }
-        } else if (entity.transition) {
-          // Old transition system (backwards compatibility)
+        // Check for map transition
+        if (entity.transition) {
           dispatch({
             type: 'SET_DIALOGUE',
             dialogue: {
