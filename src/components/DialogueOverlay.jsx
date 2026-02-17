@@ -7,10 +7,12 @@ export default function DialogueOverlay({ onChoice }) {
   const { state, dispatch } = useGame();
   const { dialogue, diceResult } = state;
   const [showQuestOffer, setShowQuestOffer] = useState(false);
+  const [selectedQuest, setSelectedQuest] = useState(null);
 
   // Reset quest offer when dialogue changes
   useEffect(() => {
     setShowQuestOffer(false);
+    setSelectedQuest(null);
   }, [dialogue]);
 
   useEffect(() => {
@@ -44,22 +46,20 @@ export default function DialogueOverlay({ onChoice }) {
     }
   };
 
-  const hasQuestOffer = dialogue.questId && !state.quests.some(q => q.id === dialogue.questId);
+  const handleChoice = (choice) => {
+    // Check if this is a quest choice
+    if (choice.questChoice && choice.questData) {
+      setSelectedQuest(choice.questData);
+      setShowQuestOffer(true);
+      return;
+    }
+    onChoice(choice);
+  };
 
   return (
     <>
       <div className="dialogue-overlay">
         <div className="dialogue-box">
-          {hasQuestOffer && (
-            <button
-              className="quest-marker-btn"
-              onClick={() => setShowQuestOffer(true)}
-              title="View Quest"
-            >
-              !
-            </button>
-          )}
-
           <div className="dialogue-text">{dialogue.text}</div>
 
           {diceResult && <DiceResult />}
@@ -69,11 +69,12 @@ export default function DialogueOverlay({ onChoice }) {
               {dialogue.choices.map((choice, i) => (
                 <button
                   key={i}
-                  className="dialogue-choice-btn"
+                  className={`dialogue-choice-btn ${choice.questChoice ? 'quest-choice' : ''}`}
                   disabled={!choice.enabled}
                   title={choice.disabledReason || ''}
-                  onClick={() => onChoice(choice)}
+                  onClick={() => handleChoice(choice)}
                 >
+                  {choice.questChoice && <span className="quest-icon">!</span>}
                   {choice.text}
                   {choice.disabledReason && <span className="choice-disabled-reason"> ({choice.disabledReason})</span>}
                 </button>
@@ -91,9 +92,9 @@ export default function DialogueOverlay({ onChoice }) {
         </div>
       </div>
 
-      {showQuestOffer && dialogue.questId && (
+      {showQuestOffer && selectedQuest && (
         <QuestOfferModal
-          questId={dialogue.questId}
+          questData={selectedQuest}
           onClose={() => setShowQuestOffer(false)}
         />
       )}

@@ -51,12 +51,12 @@ export default function MapScreen() {
   }, [state.playerPos, checkForLootContainer]);
 
   // Wrap handleStepOnTile to also check for loot containers
-  const handleInteraction = useCallback((x, y, fromMovement) => {
+  const handleInteraction = useCallback((x, y, fromMovement, fromX, fromY) => {
     // First check if stepping on a loot container
     if (fromMovement && checkForLootContainer(x, y)) {
       return; // Don't process other interactions if loot container found
     }
-    handleStepOnTile(x, y, fromMovement);
+    handleStepOnTile(x, y, fromMovement, fromX, fromY);
   }, [handleStepOnTile, checkForLootContainer]);
 
   const onEnemyCatchPlayer = useCallback((enemy) => {
@@ -87,7 +87,8 @@ export default function MapScreen() {
   useEffect(() => {
     if (lastTriggeredMapRef.current !== state.currentMap) {
       lastTriggeredMapRef.current = state.currentMap;
-      handleInteraction(state.playerPos.x, state.playerPos.y, false);
+      // Pass same position as fromX/fromY so exits don't trigger on spawn
+      handleInteraction(state.playerPos.x, state.playerPos.y, false, state.playerPos.x, state.playerPos.y);
     }
   }, [state.currentMap, state.playerPos, handleInteraction]);
 

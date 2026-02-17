@@ -18,6 +18,15 @@ function isTileWalkable(mapData, x, y, modifiedTiles, currentMap) {
   const mod = modifiedTiles.find(m => m.mapId === currentMap && m.x === x && m.y === y);
   const tileId = mod ? mod.newTile : (mapData.tiles[y]?.[x] ?? 1);
   const tileDef = TILE_TYPES[tileId];
+
+  // Check for decoration at this position
+  const decorationId = mapData.decorations?.[y]?.[x];
+  const decorationDef = decorationId ? TILE_TYPES[decorationId] : null;
+
+  // Use decoration's walkability if present, otherwise use base tile's walkability
+  if (decorationDef) {
+    return decorationDef.walkable;
+  }
   return tileDef && tileDef.walkable;
 }
 

@@ -2,9 +2,6 @@
 
 const TILE_SIZE = 64;
 
-// Decoration tiles that render on top of other tiles
-export const DECORATION_TILES = [23]; // Goblin tent only
-
 const TILE_TYPES = {
   0: { name: 'floor',             color: '#4a4a5a', walkable: true,  sprite: '/sprites/floor.png' },
   1: { name: 'wall',              color: '#2a2a3a', walkable: false, sprite: '/sprites/wall.png' },
@@ -29,7 +26,7 @@ const TILE_TYPES = {
   20: { name: 'shore_right',       color: '#c9a667', walkable: false, sprite: '/sprites/shore_right.png' },
   21: { name: 'bridge_horizontal', color: '#7a6a4a', walkable: true,  sprite: '/sprites/bridge_horizontal.png' },
   22: { name: 'bridge_vertical',    color: '#7a6a4a', walkable: true,  sprite: '/sprites/bridge_vertical.png' },
-  23: { name: 'goblin_tent',        color: '#5a4a6a', walkable: false, sprite: '/sprites/goblin_tent.png' },
+  23: { name: 'goblin_tent',        color: '#5a4a6a', walkable: false, sprite: '/sprites/goblin_tent.png', isDecoration: true },
   24: { name: 'log_wall',           color: '#5c4033', walkable: false, sprite: '/sprites/log_wall.png' },
   25: { name: 'log_wall_left',      color: '#5c4033', walkable: false, sprite: '/sprites/log_wall_left.png' },
   26: { name: 'log_wall_right',     color: '#5c4033', walkable: false, sprite: '/sprites/log_wall_right.png' },
@@ -40,7 +37,13 @@ const TILE_TYPES = {
   31: { name: 'straw_roof_left',   color: '#c9a66b', walkable: false, sprite: '/sprites/straw_roof_left.png' },
   32: { name: 'straw_roof_right',  color: '#c9a66b', walkable: false, sprite: '/sprites/straw_roof_right.png' },
   33: { name: 'straw_roof_top',    color: '#c9a66b', walkable: false, sprite: '/sprites/straw_roof_top.png' },
+  34: { name: 'dirt_floor',       color: '#3d3426', walkable: true,  sprite: '/sprites/dirt_floor.png' },
 };
+
+// Decoration tiles that render on top of other tiles
+const DECORATION_TILES = Object.keys(TILE_TYPES)
+  .map(Number)
+  .filter(id => TILE_TYPES[id]?.isDecoration);
 
 // Entity sprite paths and fallback colors
 const ENTITY_COLORS = {
@@ -81,4 +84,4 @@ function getSprite(src) {
 Object.values(TILE_TYPES).forEach(t => { if (t.sprite) loadSprite(t.sprite); });
 Object.values(ENTITY_SPRITES.player).forEach(src => loadSprite(src));
 
-export { TILE_SIZE, TILE_TYPES, ENTITY_COLORS, ENTITY_SPRITES, getSprite };
+export { TILE_SIZE, TILE_TYPES, ENTITY_COLORS, ENTITY_SPRITES, getSprite, DECORATION_TILES };

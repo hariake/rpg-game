@@ -1,6 +1,5 @@
 import { createContext, useContext, useReducer, useCallback, useMemo } from 'react';
 import itemsData from '../data/items.json';
-import questsData from '../data/quests.json';
 
 // Build item lookup map
 const ITEM_DEFS = {};
@@ -10,16 +9,6 @@ for (const item of itemsData) {
 
 export function getItemDef(id) {
   return ITEM_DEFS[id];
-}
-
-// Build quest lookup map
-const QUEST_DEFS = {};
-for (const quest of questsData) {
-  QUEST_DEFS[quest.id] = quest;
-}
-
-export function getQuestDef(id) {
-  return QUEST_DEFS[id];
 }
 
 function calcMaxHp(vitality) {
@@ -427,17 +416,55 @@ function gameReducer(state, action) {
       return { ...state, containers: state.containers.filter(c => c.mapId !== action.mapId) };
 
     // Quest actions
-    case 'ACCEPT_QUEST': {
-      if (state.quests.some(q => q.id === action.questId)) return state;
+    case 'ACCEPT_NPC_QUEST': {
+      const { questData } = action;
+      if (state.quests.some(q => q.id === questData.id)) return state;
       if (state.quests.length >= 10) return state;
-      const questDef = QUEST_DEFS[action.questId];
-      if (!questDef) return state;
+
+      // Convert NPC quest data to active quest format
+      const objectives = (questData.requirements || []).map(req => {
+        if (req.type === 'item') {
+          const itemDef = ITEM_DEFS[req.id];
+          return {
+            label: `Collect ${itemDef?.name || req.id}`,
+            required: req.count,
+            current: 0,
+            type: 'item',
+            itemId: req.id,
+            count: req.count,
+          };
+        } else if (req.type === 'kill') {
+          return {
+            label: `Kill ${req.enemyId}`,
+            required: req.count,
+            current: 0,
+            type: 'kill',
+            enemyId: req.enemyId,
+            count: req.count,
+          };
+        } else if (req.type === 'gold') {
+          return {
+            label: `Have ${req.amount} gold`,
+            required: req.amount,
+            current: 0,
+            type: 'gold',
+            amount: req.amount,
+          };
+        }
+        return { label: 'Unknown', required: 1, current: 0 };
+      });
+
       const activeQuest = {
-        id: action.questId,
-        objectives: questDef.objectives.map(obj => ({ ...obj, current: 0 })),
+        id: questData.id,
+        title: questData.title,
+        description: questData.description,
+        objectives,
+        rewards: questData.rewards || {},
+        mustReturn: questData.mustReturn !== false,
         completed: false,
         turnedIn: false,
       };
+
       return { ...state, quests: [...state.quests, activeQuest] };
     }
 
@@ -451,39 +478,16 @@ function gameReducer(state, action) {
         const completed = objectives.every(obj => obj.current >= obj.required);
         return { ...quest, objectives, completed };
       });
-      let newState = { ...state, quests };
-      // Auto-complete quests with no turn-in NPC
-      const updatedQuest = quests.find(q => q.id === action.questId);
-      if (updatedQuest && updatedQuest.completed && !updatedQuest.turnedIn) {
-        const qDef = QUEST_DEFS[action.questId];
-        if (qDef && !qDef.turnIn) {
-          newState = gameReducer(newState, { type: 'COMPLETE_QUEST', questId: action.questId });
-        }
-      }
-      return newState;
+      return { ...state, quests };
     }
 
-    case 'COMPLETE_QUEST': {
-      const questDef = QUEST_DEFS[action.questId];
-      if (!questDef) return state;
-      let newState = {
+    case 'TURN_IN_QUEST': {
+      return {
         ...state,
         quests: state.quests.map(q =>
           q.id === action.questId ? { ...q, turnedIn: true } : q
         ),
       };
-      if (questDef.rewards.xp) {
-        newState = gameReducer(newState, { type: 'ADD_XP', amount: questDef.rewards.xp });
-      }
-      if (questDef.rewards.gold) {
-        newState = gameReducer(newState, { type: 'ADD_GOLD', amount: questDef.rewards.gold });
-      }
-      if (questDef.rewards.items) {
-        for (const itemId of questDef.rewards.items) {
-          newState = gameReducer(newState, { type: 'ADD_ITEM', itemId });
-        }
-      }
-      return newState;
     }
 
     case 'REMOVE_QUEST':

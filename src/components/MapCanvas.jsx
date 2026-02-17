@@ -1,12 +1,27 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useCallback, useState } from 'react';
 import { useGame } from '../hooks/useGameState';
 import { TILE_SIZE, TILE_TYPES, ENTITY_COLORS, ENTITY_SPRITES, getSprite, DECORATION_TILES } from '../data/tileTypes';
 import dungeonMap from '../data/maps/dungeon.json';
 import forestMap from '../data/maps/forest.json';
 import arddiffMap from '../data/maps/arddiff.json';
 import darkForestMap from '../data/maps/dark_forest.json';
+import dungeonFloor1Map from '../data/maps/dungeon_floor1.json';
+import dungeonFloor2Map from '../data/maps/dungeon_floor2.json';
+import dungeonFloor3Map from '../data/maps/dungeon_floor3.json';
+import dungeonFloor4Map from '../data/maps/dungeon_floor4.json';
+import dungeonFloor5Map from '../data/maps/dungeon_floor5.json';
 
-const MAPS = { dungeon: dungeonMap, forest: forestMap, arddiff: arddiffMap, dark_forest: darkForestMap };
+const MAPS = {
+  dungeon: dungeonMap,
+  forest: forestMap,
+  arddiff: arddiffMap,
+  dark_forest: darkForestMap,
+  dungeon_floor1: dungeonFloor1Map,
+  dungeon_floor2: dungeonFloor2Map,
+  dungeon_floor3: dungeonFloor3Map,
+  dungeon_floor4: dungeonFloor4Map,
+  dungeon_floor5: dungeonFloor5Map,
+};
 
 export function getMapData(mapId) {
   return MAPS[mapId] || null;
@@ -24,6 +39,11 @@ export default function MapCanvas({ animPos, enemyPositions = [] }) {
     if (mod) return mod.newTile;
     return mapData.tiles[y]?.[x] ?? 1;
   }, [mapData, modifiedTiles, currentMap]);
+
+  // Get decoration at position (if any)
+  const getDecorationAt = useCallback((x, y) => {
+    return mapData.decorations?.[y]?.[x];
+  }, [mapData]);
 
   // Filter containers for current map
   const currentContainers = (state.containers || []).filter(c => c.mapId === currentMap);
@@ -51,7 +71,7 @@ export default function MapCanvas({ animPos, enemyPositions = [] }) {
     const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
     const endRow = Math.min(mapData.height, Math.ceil((camY + viewH) / TILE_SIZE) + 1);
 
-    // Draw tiles in two passes: regular tiles first, then decorations on top
+    // Draw tiles in two passes: base tiles first, then decorations on top
     for (let row = startRow; row < endRow; row++) {
       for (let col = startCol; col < endCol; col++) {
         const tileId = getEffectiveTile(col, row);
@@ -59,7 +79,7 @@ export default function MapCanvas({ animPos, enemyPositions = [] }) {
         const screenX = col * TILE_SIZE - camX;
         const screenY = row * TILE_SIZE - camY;
 
-        // First pass: skip decoration tiles
+        // Skip decoration tiles in first pass (they're drawn in second pass)
         if (DECORATION_TILES.includes(tileId)) continue;
 
         // Draw tree with grass underneath
@@ -92,54 +112,34 @@ export default function MapCanvas({ animPos, enemyPositions = [] }) {
     // Second pass: draw decorations on top
     for (let row = startRow; row < endRow; row++) {
       for (let col = startCol; col < endCol; col++) {
-        const tileId = getEffectiveTile(col, row);
-        const tileDef = TILE_TYPES[tileId] || TILE_TYPES[1];
         const screenX = col * TILE_SIZE - camX;
         const screenY = row * TILE_SIZE - camY;
 
-        // Only draw decoration tiles
-        if (!DECORATION_TILES.includes(tileId)) continue;
-
-        const sprite = tileDef.sprite ? getSprite(tileDef.sprite) : null;
-        if (sprite) {
-          ctx.drawImage(sprite, screenX, screenY, TILE_SIZE, TILE_SIZE);
-        } else {
-          ctx.fillStyle = tileDef.color;
-          ctx.fillRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
+        // Check for decoration in the decorations layer
+        const decorationTileId = getDecorationAt(col, row);
+        if (decorationTileId) {
+          const decorationDef = TILE_TYPES[decorationTileId];
+          if (decorationDef) {
+            const sprite = decorationDef.sprite ? getSprite(decorationDef.sprite) : null;
+            if (sprite) {
+              ctx.drawImage(sprite, screenX, screenY, TILE_SIZE, TILE_SIZE);
+            } else {
+              ctx.fillStyle = decorationDef.color;
+              ctx.fillRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
+            }
+          }
         }
-      }
-    }
 
-    // Draw decorations (buildings rendered on top of tiles)
-    if (mapData.decorations) {
-      for (const deco of mapData.decorations) {
-        const decoScreenX = deco.x * TILE_SIZE - camX;
-        const decoScreenY = deco.y * TILE_SIZE - camY;
-        const decoW = deco.width * TILE_SIZE;
-        const decoH = deco.height * TILE_SIZE;
-
-        // Skip if off-screen
-        if (decoScreenX + decoW < 0 || decoScreenX > viewW || decoScreenY + decoH < 0 || decoScreenY > viewH) continue;
-
-        // Try sprite, fall back to colored rectangle
-        const decoSprite = deco.sprite ? getSprite(deco.sprite) : null;
-        if (decoSprite) {
-          ctx.drawImage(decoSprite, decoScreenX, decoScreenY, decoW, decoH);
-        } else {
-          // Placeholder building rectangle
-          ctx.fillStyle = deco.color || '#5a3a2a';
-          ctx.fillRect(decoScreenX + 2, decoScreenY + 2, decoW - 4, decoH - 4);
-          ctx.strokeStyle = 'rgba(255,255,255,0.15)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(decoScreenX + 2, decoScreenY + 2, decoW - 4, decoH - 4);
-          ctx.lineWidth = 1;
-
-          // Draw building label
-          if (deco.label) {
-            ctx.fillStyle = '#fff';
-            ctx.font = 'bold 11px Georgia';
-            ctx.textAlign = 'center';
-            ctx.fillText(deco.label, decoScreenX + decoW / 2, decoScreenY + decoH / 2 + 4);
+        // Also check if the tile itself is a decoration (for backward compatibility)
+        const tileId = getEffectiveTile(col, row);
+        if (DECORATION_TILES.includes(tileId)) {
+          const tileDef = TILE_TYPES[tileId] || TILE_TYPES[1];
+          const sprite = tileDef.sprite ? getSprite(tileDef.sprite) : null;
+          if (sprite) {
+            ctx.drawImage(sprite, screenX, screenY, TILE_SIZE, TILE_SIZE);
+          } else {
+            ctx.fillStyle = tileDef.color;
+            ctx.fillRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
           }
         }
       }
@@ -167,17 +167,23 @@ export default function MapCanvas({ animPos, enemyPositions = [] }) {
 
       if (entitySprite) {
         ctx.drawImage(entitySprite, screenX, screenY, TILE_SIZE, TILE_SIZE);
+        // Check if NPC has quests to offer
+        if (entity.type === 'npc' && entity.quests && Array.isArray(entity.quests)) {
+          const hasAvailableQuest = entity.quests.some(quest =>
+            quest.title && !state.quests.some(q => q.id === quest.id)
+          );
+          if (hasAvailableQuest) {
+            ctx.fillStyle = '#f0c040';
+            ctx.font = 'bold 16px Georgia';
+            ctx.textAlign = 'center';
+            ctx.fillText('!', screenX + TILE_SIZE / 2, screenY - 14);
+          }
+        }
         if (entity.type === 'npc' && entity.name) {
           ctx.fillStyle = '#fff';
           ctx.font = '9px Georgia';
           ctx.textAlign = 'center';
           ctx.fillText(entity.name.split(' ')[0], screenX + TILE_SIZE / 2, screenY - 2);
-        }
-        if (entity.quest) {
-          ctx.fillStyle = '#f0c040';
-          ctx.font = 'bold 16px Georgia';
-          ctx.textAlign = 'center';
-          ctx.fillText('!', screenX + TILE_SIZE / 2, screenY - 8);
         }
       } else {
         const color = ENTITY_COLORS[entity.type] || '#fff';
@@ -198,16 +204,24 @@ export default function MapCanvas({ animPos, enemyPositions = [] }) {
           ctx.beginPath();
           ctx.arc(screenX + TILE_SIZE / 2, screenY + TILE_SIZE / 2, 10, 0, Math.PI * 2);
           ctx.fill();
+
+          // Check if NPC has quests to offer (new format: quests array)
+          const hasAvailableQuest = entity.quests && Array.isArray(entity.quests) &&
+            entity.quests.some(quest =>
+              quest.title && !state.quests.some(q => q.id === quest.id)
+            );
+
+          if (hasAvailableQuest) {
+            ctx.fillStyle = '#f0c040';
+            ctx.font = 'bold 16px Georgia';
+            ctx.textAlign = 'center';
+            ctx.fillText('!', screenX + TILE_SIZE / 2, screenY - 14);
+          }
+
           ctx.fillStyle = '#fff';
           ctx.font = '9px Georgia';
           ctx.textAlign = 'center';
           ctx.fillText(entity.name?.split(' ')[0] || 'NPC', screenX + TILE_SIZE / 2, screenY - 2);
-          if (entity.quest) {
-            ctx.fillStyle = '#f0c040';
-            ctx.font = 'bold 16px Georgia';
-            ctx.textAlign = 'center';
-            ctx.fillText('!', screenX + TILE_SIZE / 2, screenY - 12);
-          }
         }
       }
     }

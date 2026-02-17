@@ -1,9 +1,14 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { TILE_SIZE, TILE_TYPES } from '../data/tileTypes';
+import { TILE_SIZE, TILE_TYPES, DECORATION_TILES, getSprite } from '../data/tileTypes';
 import dungeonMap from '../data/maps/dungeon.json';
 import forestMap from '../data/maps/forest.json';
 import arddiffMap from '../data/maps/arddiff.json';
 import darkForestMap from '../data/maps/dark_forest.json';
+import dungeonFloor1Map from '../data/maps/dungeon_floor1.json';
+import dungeonFloor2Map from '../data/maps/dungeon_floor2.json';
+import dungeonFloor3Map from '../data/maps/dungeon_floor3.json';
+import dungeonFloor4Map from '../data/maps/dungeon_floor4.json';
+import dungeonFloor5Map from '../data/maps/dungeon_floor5.json';
 import enemiesData from '../data/enemies.json';
 
 const MAPS = {
@@ -11,6 +16,11 @@ const MAPS = {
   forest: forestMap,
   arddiff: arddiffMap,
   dark_forest: darkForestMap,
+  dungeon_floor1: dungeonFloor1Map,
+  dungeon_floor2: dungeonFloor2Map,
+  dungeon_floor3: dungeonFloor3Map,
+  dungeon_floor4: dungeonFloor4Map,
+  dungeon_floor5: dungeonFloor5Map,
 };
 
 const ENEMIES = enemiesData;
@@ -86,9 +96,13 @@ export default function Editor() {
   const [clickMenu, setClickMenu] = useState(null); // { x, y, screenX, screenY }
   const canvasRef = useRef(null);
   const [camera, setCamera] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
   const [showConnections, setShowConnections] = useState(false);
   const [exitModal, setExitModal] = useState(null); // For creating bidirectional exits
-  const [expandedCategories, setExpandedCategories] = useState({});
+  const [expandedCategories, setExpandedCategories] = useState(() => ({ ground: true, paths: true, water: true, structures: true, logWalls: true, roofs: true, decorations: true }));
+  const [selectedTilePos, setSelectedTilePos] = useState(null); // {x, y} or null
+  const [mapWidth, setMapWidth] = useState(mapData.width);
+  const [mapHeight, setMapHeight] = useState(mapData.height);
 
   // Load map when selection changes
   useEffect(() => {
@@ -96,6 +110,9 @@ export default function Editor() {
     setMapData(JSON.parse(JSON.stringify(map))); // Deep copy to avoid mutations
     setCamera({ x: 0, y: 0 });
     setClickMenu(null);
+    setSelectedTilePos(null);
+    setMapWidth(map.width);
+    setMapHeight(map.height);
   }, [selectedMapId]);
 
   // Get all triggers from current map
@@ -110,12 +127,10 @@ export default function Editor() {
 
   // Check if position has an exit trigger
   const getExitAt = useCallback((x, y) => {
-    return getTriggers().find(t => t.x === x && t.y === y && t.transition);
+    return getTriggers().find(t => t.x === x && t.y === y && (t.transition || t.connectionId));
   }, [getTriggers]);
 
   // Tile categories
-  const DECORATION_TILES = [23]; // Goblin tents - render on top of other tiles
-
   const TILE_CATEGORIES = {
     decorations: {
       name: '🌿 Decorations',
@@ -123,7 +138,7 @@ export default function Editor() {
     },
     ground: {
       name: 'Ground & Floor',
-      tiles: [0, 3, 7], // floor, grass, stone
+      tiles: [0, 3, 7, 34], // floor, grass, stone, dirt_floor
     },
     paths: {
       name: 'Paths',
@@ -143,7 +158,7 @@ export default function Editor() {
     },
     roofs: {
       name: '🏠 Roofs',
-      tiles: [30, 31, 32], // straw_roof, straw_roof_left, straw_roof_right
+      tiles: [30, 31, 32, 33], // straw_roof, straw_roof_left, straw_roof_right, straw_roof_top
     },
   };
 
@@ -158,6 +173,31 @@ export default function Editor() {
   const getEnemies = useCallback(() => {
     return mapData?.entities?.filter(e => e.type === 'enemy') || [];
   }, [mapData]);
+
+  // Open exit creation modal
+  const setExitTrigger = () => {
+    if (!clickMenu) return;
+    setExitModal({
+      sourceMap: selectedMapId,
+      sourceX: clickMenu.tileX,
+      sourceY: clickMenu.tileY,
+    });
+    setClickMenu(null);
+  };
+
+  // Remove trigger at position
+  const removeTrigger = () => {
+    if (!clickMenu) return;
+    const newEntities = (mapData.entities || []).filter(e => !(e.x === clickMenu.tileX && e.y === clickMenu.tileY));
+    setMapData({ ...mapData, entities: newEntities });
+    setClickMenu(null);
+  };
+
+  // Remove trigger at specific position
+  const removeTriggerAt = (x, y) => {
+    const newEntities = (mapData.entities || []).filter(e => !(e.x === x && e.y === y && e.type === 'trigger'));
+    setMapData({ ...mapData, entities: newEntities });
+  };
 
   // Add enemy at position
   const addEnemy = (tileX, tileY) => {
@@ -298,6 +338,195 @@ export default function Editor() {
     }
   };
 
+  // Add a new quest to NPC
+  const addNpcQuest = () => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      quests.push({
+        id: `quest_${Date.now()}`,
+        title: '',
+        description: '',
+        requirements: [],
+        mustReturn: true,
+        rewards: { items: [], gold: 0, xp: 0 }
+      });
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Update NPC quest
+  const updateNpcQuest = (questIdx, field, value) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      quests[questIdx] = { ...quests[questIdx], [field]: value };
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Update NPC quest requirement
+  const updateNpcQuestRequirement = (questIdx, reqIdx, field, value) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      const quest = { ...quests[questIdx] };
+      const requirements = [...(quest.requirements || [])];
+      requirements[reqIdx] = { ...requirements[reqIdx], [field]: value };
+      quest.requirements = requirements;
+      quests[questIdx] = quest;
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Add requirement to quest
+  const addQuestRequirement = (questIdx) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      const quest = { ...quests[questIdx] };
+      const requirements = [...(quest.requirements || [])];
+      requirements.push({ type: 'item', id: '', count: 1 });
+      quest.requirements = requirements;
+      quests[questIdx] = quest;
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Remove requirement from quest
+  const removeQuestRequirement = (questIdx, reqIdx) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      const quest = { ...quests[questIdx] };
+      const requirements = [...(quest.requirements || [])];
+      requirements.splice(reqIdx, 1);
+      quest.requirements = requirements;
+      quests[questIdx] = quest;
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Update NPC quest reward
+  const updateNpcQuestReward = (questIdx, field, value) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      const quest = { ...quests[questIdx] };
+      quest.rewards = { ...(quest.rewards || {}), [field]: value };
+      quests[questIdx] = quest;
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Add reward item to quest
+  const addQuestRewardItem = (questIdx) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      const quest = { ...quests[questIdx] };
+      const rewards = { ...(quest.rewards || {}) };
+      const items = [...(rewards.items || [])];
+      items.push({ itemId: '', quantity: 1 });
+      rewards.items = items;
+      quest.rewards = rewards;
+      quests[questIdx] = quest;
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Update reward item in quest
+  const updateQuestRewardItem = (questIdx, itemIdx, field, value) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      const quest = { ...quests[questIdx] };
+      const rewards = { ...(quest.rewards || {}) };
+      const items = [...(rewards.items || [])];
+      items[itemIdx] = { ...items[itemIdx], [field]: value };
+      rewards.items = items;
+      quest.rewards = rewards;
+      quests[questIdx] = quest;
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Remove reward item from quest
+  const removeQuestRewardItem = (questIdx, itemIdx) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      const quest = { ...quests[questIdx] };
+      const rewards = { ...(quest.rewards || {}) };
+      const items = [...(rewards.items || [])];
+      items.splice(itemIdx, 1);
+      rewards.items = items;
+      quest.rewards = rewards;
+      quests[questIdx] = quest;
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
+  // Remove NPC quest
+  const removeNpcQuest = (questIdx) => {
+    if (!selectedNpcEntity) return;
+    const newEntities = [...(mapData.entities || [])];
+    const idx = newEntities.findIndex(e => e.x === selectedNpcEntity.x && e.y === selectedNpcEntity.y && e.type === 'npc');
+    if (idx >= 0) {
+      const npc = newEntities[idx];
+      const quests = [...(npc.quests || [])];
+      quests.splice(questIdx, 1);
+      newEntities[idx] = { ...npc, quests };
+      setMapData({ ...mapData, entities: newEntities });
+      setSelectedNpcEntity({ ...newEntities[idx] });
+    }
+  };
+
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !mapData) return;
@@ -305,119 +534,148 @@ export default function Editor() {
 
     const viewW = canvas.width;
     const viewH = canvas.height;
+    const scaledTileSize = TILE_SIZE * zoom;
 
     ctx.clearRect(0, 0, viewW, viewH);
     ctx.imageSmoothingEnabled = false;
 
     // Draw tiles
-    const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
-    const endCol = Math.min(mapData.width, Math.ceil((camera.x + viewW) / TILE_SIZE) + 1);
-    const startRow = Math.max(0, Math.floor(camera.y / TILE_SIZE));
-    const endRow = Math.min(mapData.height, Math.ceil((camera.y + viewH) / TILE_SIZE) + 1);
+    const startCol = Math.max(0, Math.floor(camera.x / scaledTileSize));
+    const endCol = Math.min(mapData.width, Math.ceil((camera.x + viewW) / scaledTileSize) + 1);
+    const startRow = Math.max(0, Math.floor(camera.y / scaledTileSize));
+    const endRow = Math.min(mapData.height, Math.ceil((camera.y + viewH) / scaledTileSize) + 1);
 
     for (let row = startRow; row < endRow; row++) {
       for (let col = startCol; col < endCol; col++) {
         const tileId = mapData.tiles[row]?.[col] ?? 1;
         const tileDef = TILE_TYPES[tileId] || TILE_TYPES[1];
-        const screenX = col * TILE_SIZE - camera.x;
-        const screenY = row * TILE_SIZE - camera.y;
+        const screenX = col * scaledTileSize - camera.x;
+        const screenY = row * scaledTileSize - camera.y;
 
         // Draw tree with grass underneath
         if (tileId === 4) {
           const grassTile = TILE_TYPES[3];
           ctx.fillStyle = grassTile.color;
-          ctx.fillRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
+          ctx.fillRect(screenX, screenY, scaledTileSize, scaledTileSize);
         }
 
         // Try sprite, fall back to color
         if (tileDef.sprite) {
-          const img = new Image();
-          img.src = tileDef.sprite;
-          if (img.complete) {
-            ctx.drawImage(img, screenX, screenY, TILE_SIZE, TILE_SIZE);
+          const sprite = getSprite(tileDef.sprite);
+          if (sprite) {
+            ctx.drawImage(sprite, screenX, screenY, scaledTileSize, scaledTileSize);
           } else {
             ctx.fillStyle = tileDef.color;
-            ctx.fillRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
+            ctx.fillRect(screenX, screenY, scaledTileSize, scaledTileSize);
           }
         } else {
           ctx.fillStyle = tileDef.color;
-          ctx.fillRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
+          ctx.fillRect(screenX, screenY, scaledTileSize, scaledTileSize);
         }
 
         // Subtle grid lines
         ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-        ctx.strokeRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
+        ctx.strokeRect(screenX, screenY, scaledTileSize, scaledTileSize);
+      }
+    }
+
+    // Second pass: draw decorations on top
+    for (let row = startRow; row < endRow; row++) {
+      for (let col = startCol; col < endCol; col++) {
+        const screenX = col * scaledTileSize - camera.x;
+        const screenY = row * scaledTileSize - camera.y;
+
+        // Check for decoration in the decorations layer
+        const decorationTileId = mapData.decorations?.[row]?.[col];
+        if (decorationTileId) {
+          const decorationDef = TILE_TYPES[decorationTileId];
+          if (decorationDef) {
+            // Try sprite, fall back to color
+            if (decorationDef.sprite) {
+              const sprite = getSprite(decorationDef.sprite);
+              if (sprite) {
+                ctx.drawImage(sprite, screenX, screenY, scaledTileSize, scaledTileSize);
+              } else {
+                ctx.fillStyle = decorationDef.color;
+                ctx.fillRect(screenX, screenY, scaledTileSize, scaledTileSize);
+              }
+            } else {
+              ctx.fillStyle = decorationDef.color;
+              ctx.fillRect(screenX, screenY, scaledTileSize, scaledTileSize);
+            }
+          }
+        }
       }
     }
 
     // Draw player start (green E)
     const playerStart = getPlayerStart();
-    const playerStartX = playerStart.x * TILE_SIZE - camera.x;
-    const playerStartY = playerStart.y * TILE_SIZE - camera.y;
+    const playerStartX = playerStart.x * scaledTileSize - camera.x;
+    const playerStartY = playerStart.y * scaledTileSize - camera.y;
     ctx.fillStyle = 'rgba(78, 204, 163, 0.7)';
-    ctx.fillRect(playerStartX + 4, playerStartY + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+    ctx.fillRect(playerStartX + 4, playerStartY + 4, scaledTileSize - 8, scaledTileSize - 8);
     ctx.strokeStyle = '#4ecc99';
     ctx.lineWidth = 2;
-    ctx.strokeRect(playerStartX + 4, playerStartY + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+    ctx.strokeRect(playerStartX + 4, playerStartY + 4, scaledTileSize - 8, scaledTileSize - 8);
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('E', playerStartX + TILE_SIZE / 2, playerStartY + TILE_SIZE / 2 + 5);
+    ctx.fillText('E', playerStartX + scaledTileSize / 2, playerStartY + scaledTileSize / 2 + 5);
     ctx.lineWidth = 1;
 
     // Draw exit triggers (red X)
     getTriggers().forEach(trigger => {
-      if (!trigger.transition) return; // Only show exits
-      const tx = trigger.x * TILE_SIZE - camera.x;
-      const ty = trigger.y * TILE_SIZE - camera.y;
+      if (!trigger.transition && !trigger.connectionId) return; // Only show exits
+      const tx = trigger.x * scaledTileSize - camera.x;
+      const ty = trigger.y * scaledTileSize - camera.y;
       ctx.fillStyle = 'rgba(233, 69, 96, 0.7)';
-      ctx.fillRect(tx + 4, ty + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      ctx.fillRect(tx + 4, ty + 4, scaledTileSize - 8, scaledTileSize - 8);
       ctx.strokeStyle = '#e94560';
       ctx.lineWidth = 2;
-      ctx.strokeRect(tx + 4, ty + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      ctx.strokeRect(tx + 4, ty + 4, scaledTileSize - 8, scaledTileSize - 8);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('X', tx + TILE_SIZE / 2, ty + TILE_SIZE / 2 + 5);
+      ctx.fillText('X', tx + scaledTileSize / 2, ty + scaledTileSize / 2 + 5);
       ctx.lineWidth = 1;
     });
 
     // Draw enemies (purple E)
     getEnemies().forEach(enemy => {
-      const ex = enemy.x * TILE_SIZE - camera.x;
-      const ey = enemy.y * TILE_SIZE - camera.y;
+      const ex = enemy.x * scaledTileSize - camera.x;
+      const ey = enemy.y * scaledTileSize - camera.y;
       ctx.fillStyle = 'rgba(147, 51, 234, 0.7)';
-      ctx.fillRect(ex + 4, ey + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      ctx.fillRect(ex + 4, ey + 4, scaledTileSize - 8, scaledTileSize - 8);
       ctx.strokeStyle = '#9333ea';
       ctx.lineWidth = 2;
-      ctx.strokeRect(ex + 4, ey + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      ctx.strokeRect(ex + 4, ey + 4, scaledTileSize - 8, scaledTileSize - 8);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('E', ex + TILE_SIZE / 2, ey + TILE_SIZE / 2 + 5);
+      ctx.fillText('E', ex + scaledTileSize / 2, ey + scaledTileSize / 2 + 5);
       ctx.lineWidth = 1;
     });
 
     // Draw NPCs (teal N)
     getNpcs().forEach(npc => {
-      const nx = npc.x * TILE_SIZE - camera.x;
-      const ny = npc.y * TILE_SIZE - camera.y;
+      const nx = npc.x * scaledTileSize - camera.x;
+      const ny = npc.y * scaledTileSize - camera.y;
       ctx.fillStyle = 'rgba(78, 204, 163, 0.7)';
-      ctx.fillRect(nx + 4, ny + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      ctx.fillRect(nx + 4, ny + 4, scaledTileSize - 8, scaledTileSize - 8);
       ctx.strokeStyle = '#4ecc99';
       ctx.lineWidth = 2;
-      ctx.strokeRect(nx + 4, ny + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      ctx.strokeRect(nx + 4, ny + 4, scaledTileSize - 8, scaledTileSize - 8);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('N', nx + TILE_SIZE / 2, ny + TILE_SIZE / 2 + 5);
+      ctx.fillText('N', nx + scaledTileSize / 2, ny + scaledTileSize / 2 + 5);
       ctx.lineWidth = 1;
 
       // Draw first name above NPC
       const firstName = npc.name?.split(' ')[0] || 'NPC';
       ctx.fillStyle = '#4ecc99';
       ctx.font = '10px sans-serif';
-      ctx.fillText(firstName, nx + TILE_SIZE / 2, ny - 2);
+      ctx.fillText(firstName, nx + scaledTileSize / 2, ny - 2);
       ctx.font = 'bold 14px sans-serif';
     });
 
@@ -429,30 +687,54 @@ export default function Editor() {
     // Draw map border
     ctx.strokeStyle = '#ff0000';
     ctx.lineWidth = 2;
-    ctx.strokeRect(-camera.x, -camera.y, mapData.width * TILE_SIZE, mapData.height * TILE_SIZE);
+    ctx.strokeRect(-camera.x, -camera.y, mapData.width * scaledTileSize, mapData.height * scaledTileSize);
     ctx.lineWidth = 1;
-  }, [mapData, camera, getTriggers, getEnemies, getNpcs, getPlayerStart, showConnections]);
+  }, [mapData, camera, getTriggers, getEnemies, getNpcs, getPlayerStart, showConnections, zoom]);
+
+  // Handle mouse wheel for zoom
+  const handleWheel = useCallback((e) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setZoom(prev => Math.max(0.25, Math.min(3, prev + delta)));
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', handleWheel);
+  }, [handleWheel]);
 
   // Draw visual connections between maps
   const drawConnections = useCallback((ctx, viewW, viewH) => {
-    const currentExits = getTriggers().filter(t => t.transition);
+    const currentExits = getTriggers().filter(t => t.connectionId || t.transition);
+    const scaledTileSize = TILE_SIZE * zoom;
 
     // For each exit, draw a line to show where it goes
     currentExits.forEach(exit => {
-      const targetMapId = exit.transition?.map;
+      let targetMapId, connectionLabel;
+
+      if (exit.connectionId && exit.targetMap) {
+        // New connection ID system
+        targetMapId = exit.targetMap;
+        connectionLabel = `→ ${MAPS[targetMapId]?.name || targetMapId} [ID: ${exit.connectionId}]`;
+      } else if (exit.transition) {
+        // Old transition system
+        targetMapId = exit.transition.map;
+        connectionLabel = `→ ${MAPS[targetMapId]?.name || targetMapId}`;
+      } else {
+        return;
+      }
+
       if (!targetMapId || !MAPS[targetMapId]) return;
 
-      const targetMap = MAPS[targetMapId];
-      const targetX = exit.transition.x;
-      const targetY = exit.transition.y;
-
       // Draw exit info text
-      const tx = exit.x * TILE_SIZE - camera.x + TILE_SIZE / 2;
-      const ty = exit.y * TILE_SIZE - camera.y;
+      const tx = exit.x * scaledTileSize - camera.x + scaledTileSize / 2;
+      const ty = exit.y * scaledTileSize - camera.y;
       ctx.fillStyle = 'rgba(233, 69, 96, 0.9)';
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`→ ${targetMap.name}`, tx, ty - 8);
+      ctx.fillText(connectionLabel, tx, ty - 8);
     });
 
     // Header for connections view
@@ -465,7 +747,7 @@ export default function Editor() {
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`Connections: ${currentExits.length} exits from ${mapData.name}`, 20, 27);
-  }, [getTriggers, mapData]);
+  }, [getTriggers, mapData, camera, zoom]);
 
   useEffect(() => {
     draw();
@@ -493,11 +775,12 @@ export default function Editor() {
     if (!canvas || !mapData) return;
 
     const rect = canvas.getBoundingClientRect();
+    const scaledTileSize = TILE_SIZE * zoom;
     const x = e.clientX - rect.left + camera.x;
     const y = e.clientY - rect.top + camera.y;
 
-    const tileX = Math.floor(x / TILE_SIZE);
-    const tileY = Math.floor(y / TILE_SIZE);
+    const tileX = Math.floor(x / scaledTileSize);
+    const tileY = Math.floor(y / scaledTileSize);
 
     if (tileX < 0 || tileX >= mapData.width || tileY < 0 || tileY >= mapData.height) {
       setClickMenu(null);
@@ -507,25 +790,44 @@ export default function Editor() {
     if (tool === TOOLS.TILES) {
       // Paint tile
       setIsDragging(true);
-      const newTiles = [...mapData.tiles];
-      const newRow = [...newTiles[tileY]];
-      newRow[tileX] = selectedTile;
-      newTiles[tileY] = newRow;
-      setMapData({ ...mapData, tiles: newTiles });
+      setSelectedTilePos(null);
+
+      const tileDef = TILE_TYPES[selectedTile];
+      const isDecoration = tileDef?.isDecoration;
+
+      if (isDecoration) {
+        // For decorations, add to decorations layer
+        const decorations = mapData.decorations || [];
+        const newDecorations = [...decorations];
+        while (newDecorations.length <= tileY) {
+          newDecorations.push([]);
+        }
+        const newRow = [...newDecorations[tileY]];
+        while (newRow.length <= tileX) {
+          newRow.push(undefined);
+        }
+        newRow[tileX] = selectedTile;
+        newDecorations[tileY] = newRow;
+        setMapData({ ...mapData, decorations: newDecorations });
+      } else {
+        // For regular tiles, replace the tile
+        const newTiles = [...mapData.tiles];
+        const newRow = [...newTiles[tileY]];
+        newRow[tileX] = selectedTile;
+        newTiles[tileY] = newRow;
+        setMapData({ ...mapData, tiles: newTiles });
+      }
     } else if (tool === TOOLS.TRIGGERS) {
-      // Show click menu for trigger placement
-      setClickMenu({
-        tileX,
-        tileY,
-        screenX: e.clientX - rect.left,
-        screenY: e.clientY - rect.top,
-      });
+      // Select this tile for the inspector
+      setSelectedTilePos({ x: tileX, y: tileY });
     } else if (tool === TOOLS.ENEMIES) {
       // Place enemy directly (like tiles)
+      setSelectedTilePos(null);
       if (selectedEnemy) {
         addEnemy(tileX, tileY);
       }
     } else if (tool === TOOLS.NPCS) {
+      setSelectedTilePos(null);
       // Check if clicking on existing NPC
       const existingNpc = getNpcs().find(npc => npc.x === tileX && npc.y === tileY);
       if (existingNpc) {
@@ -545,7 +847,7 @@ export default function Editor() {
         }
       }
     }
-  }, [mapData, selectedTile, camera, tool]);
+  }, [mapData, selectedTile, camera, tool, zoom, setExitTrigger, removeTrigger, getNpcs, selectedNpc, setSelectedNpcEntity, clickMenu]);
 
   const handleMouseDown = (e) => {
     handleCanvasClick(e);
@@ -556,17 +858,38 @@ export default function Editor() {
       const canvas = canvasRef.current;
       if (!canvas || !mapData) return;
       const rect = canvas.getBoundingClientRect();
+      const scaledTileSize = TILE_SIZE * zoom;
       const x = e.clientX - rect.left + camera.x;
       const y = e.clientY - rect.top + camera.y;
-      const tileX = Math.floor(x / TILE_SIZE);
-      const tileY = Math.floor(y / TILE_SIZE);
+      const tileX = Math.floor(x / scaledTileSize);
+      const tileY = Math.floor(y / scaledTileSize);
 
       if (tileX >= 0 && tileX < mapData.width && tileY >= 0 && tileY < mapData.height) {
-        const newTiles = [...mapData.tiles];
-        const newRow = [...newTiles[tileY]];
-        newRow[tileX] = selectedTile;
-        newTiles[tileY] = newRow;
-        setMapData({ ...mapData, tiles: newTiles });
+        const tileDef = TILE_TYPES[selectedTile];
+        const isDecoration = tileDef?.isDecoration;
+
+        if (isDecoration) {
+          // For decorations, add to decorations layer
+          const decorations = mapData.decorations || [];
+          const newDecorations = [...decorations];
+          while (newDecorations.length <= tileY) {
+            newDecorations.push([]);
+          }
+          const newRow = [...newDecorations[tileY]];
+          while (newRow.length <= tileX) {
+            newRow.push(undefined);
+          }
+          newRow[tileX] = selectedTile;
+          newDecorations[tileY] = newRow;
+          setMapData({ ...mapData, decorations: newDecorations });
+        } else {
+          // For regular tiles, replace the tile
+          const newTiles = [...mapData.tiles];
+          const newRow = [...newTiles[tileY]];
+          newRow[tileX] = selectedTile;
+          newTiles[tileY] = newRow;
+          setMapData({ ...mapData, tiles: newTiles });
+        }
       }
     }
   };
@@ -578,6 +901,7 @@ export default function Editor() {
   const handleMouseLeave = () => {
     setIsDragging(false);
     setClickMenu(null);
+    // Don't close inspector on mouse leave - it handles its own closing
   };
 
   // Handle right-click for removal
@@ -587,10 +911,11 @@ export default function Editor() {
     if (!canvas || !mapData) return;
 
     const rect = canvas.getBoundingClientRect();
+    const scaledTileSize = TILE_SIZE * zoom;
     const x = e.clientX - rect.left + camera.x;
     const y = e.clientY - rect.top + camera.y;
-    const tileX = Math.floor(x / TILE_SIZE);
-    const tileY = Math.floor(y / TILE_SIZE);
+    const tileX = Math.floor(x / scaledTileSize);
+    const tileY = Math.floor(y / scaledTileSize);
 
     if (tileX < 0 || tileX >= mapData.width || tileY < 0 || tileY >= mapData.height) return;
 
@@ -601,18 +926,7 @@ export default function Editor() {
       // Remove NPC at position
       removeNpcAt(tileX, tileY);
     }
-  }, [mapData, camera, tool]);
-
-  // Open exit creation modal
-  const setExitTrigger = () => {
-    if (!clickMenu) return;
-    setExitModal({
-      sourceMap: selectedMapId,
-      sourceX: clickMenu.tileX,
-      sourceY: clickMenu.tileY,
-    });
-    setClickMenu(null);
-  };
+  }, [mapData, camera, tool, zoom]);
 
   // Confirm and create bidirectional exit
   const confirmExit = (targetMapId, targetX, targetY, returnX, returnY) => {
@@ -667,14 +981,6 @@ export default function Editor() {
     alert(`Created bidirectional connection:\n${mapData.name} (${exitModal.sourceX},${exitModal.sourceY}) ↔ ${MAPS[targetMapId].name} (${returnX},${returnY})`);
   };
 
-  // Remove trigger at position
-  const removeTrigger = () => {
-    if (!clickMenu) return;
-    const newEntities = (mapData.entities || []).filter(e => !(e.x === clickMenu.tileX && e.y === clickMenu.tileY));
-    setMapData({ ...mapData, entities: newEntities });
-    setClickMenu(null);
-  };
-
   // Camera controls
   const handleKeyDown = (e) => {
     // Don't move camera if typing in an input
@@ -684,10 +990,11 @@ export default function Editor() {
     }
 
     const step = TILE_SIZE * 4;
+    const scaledTileSize = TILE_SIZE * zoom;
     switch(e.key) {
       case 'ArrowUp':
       case 'w':
-        setCamera(c => ({ ...c, y: Math.max(-mapData.height * TILE_SIZE + 400, c.y - step) }));
+        setCamera(c => ({ ...c, y: Math.max(-mapData.height * scaledTileSize + 400, c.y - step) }));
         e.preventDefault();
         break;
       case 'ArrowDown':
@@ -697,7 +1004,7 @@ export default function Editor() {
         break;
       case 'ArrowLeft':
       case 'a':
-        setCamera(c => ({ ...c, x: Math.max(-mapData.width * TILE_SIZE + 400, c.x - step) }));
+        setCamera(c => ({ ...c, x: Math.max(-mapData.width * scaledTileSize + 400, c.x - step) }));
         e.preventDefault();
         break;
       case 'ArrowRight':
@@ -748,11 +1055,106 @@ export default function Editor() {
       if (e.key === 'Escape') {
         setClickMenu(null);
         setExitModal(null);
+        setSelectedTilePos(null);
       }
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, []);
+
+  const resizeMap = () => {
+    const newWidth = parseInt(mapWidth);
+    const newHeight = parseInt(mapHeight);
+
+    // Validate
+    if (isNaN(newWidth) || newWidth < 5 || newWidth > 100) {
+      alert('Width must be between 5 and 100');
+      return;
+    }
+    if (isNaN(newHeight) || newHeight < 5 || newHeight > 100) {
+      alert('Height must be between 5 and 100');
+      return;
+    }
+
+    // Check for content that would be cut off
+    const entitiesToLose = mapData.entities.filter(e =>
+      e.x >= newWidth || e.y >= newHeight
+    );
+
+    // Only check playerStart if it exists
+    const hasPlayerStart = mapData.playerStart && mapData.id === 'dungeon';
+    const playerStartLose = hasPlayerStart && (mapData.playerStart.x >= newWidth || mapData.playerStart.y >= newHeight);
+
+    if ((entitiesToLose.length > 0 || playerStartLose) && (newWidth < mapData.width || newHeight < mapData.height)) {
+      if (!confirm(`Resize will remove ${entitiesToLose.length} entities${playerStartLose ? ' and player start' : ''}. Continue?`)) {
+        return;
+      }
+    }
+
+    // Create new tiles array
+    const newTiles = [];
+    for (let y = 0; y < newHeight; y++) {
+      const row = [];
+      for (let x = 0; x < newWidth; x++) {
+        if (y < mapData.height && x < mapData.width) {
+          row.push(mapData.tiles[y][x]);
+        } else {
+          row.push(0); // Fill new space with floor
+        }
+      }
+      newTiles.push(row);
+    }
+
+    // Create new decorations array
+    const newDecorations = [];
+    for (let y = 0; y < newHeight; y++) {
+      const row = [];
+      for (let x = 0; x < newWidth; x++) {
+        if (y < (mapData.decorations?.length || 0) && x < (mapData.decorations?.[y]?.length || 0)) {
+          row.push(mapData.decorations[y][x]);
+        } else {
+          row.push(undefined);
+        }
+      }
+      newDecorations.push(row);
+    }
+
+    // Adjust player start if needed (only for Dungeon)
+    let newPlayerStart = mapData.playerStart;
+    if (hasPlayerStart && newPlayerStart) {
+      newPlayerStart = { ...newPlayerStart };
+      if (newPlayerStart.x >= newWidth) newPlayerStart.x = newWidth - 1;
+      if (newPlayerStart.y >= newHeight) newPlayerStart.y = newHeight - 1;
+    }
+
+    // Filter entities
+    const newEntities = mapData.entities.filter(e =>
+      e.x < newWidth && e.y < newHeight
+    );
+
+    // Update map data
+    const newMapData = {
+      ...mapData,
+      width: newWidth,
+      height: newHeight,
+      tiles: newTiles,
+      decorations: newDecorations,
+      entities: newEntities,
+    };
+
+    // Only include playerStart for Dungeon
+    if (hasPlayerStart && newPlayerStart) {
+      newMapData.playerStart = newPlayerStart;
+    }
+
+    setMapData(newMapData);
+
+    // Update the MAPS entry
+    MAPS[selectedMapId] = newMapData;
+
+    // Reset camera
+    setCamera({ x: 0, y: 0 });
+  };
 
   return (
     <div className="editor-container" onKeyDown={handleKeyDown} tabIndex={0} style={{ outline: 'none' }}>
@@ -769,7 +1171,34 @@ export default function Editor() {
               <option value="forest">Forest</option>
               <option value="arddiff">Arddiff</option>
               <option value="dark_forest">Dark Forest</option>
+              <option value="dungeon_floor1">Dungeon Floor 1</option>
+              <option value="dungeon_floor2">Dungeon Floor 2</option>
+              <option value="dungeon_floor3">Dungeon Floor 3</option>
+              <option value="dungeon_floor4">Dungeon Floor 4</option>
+              <option value="dungeon_floor5">Dungeon Floor 5</option>
             </select>
+          </label>
+
+          <label>
+            Size:
+            <input
+              type="number"
+              value={mapWidth}
+              onChange={(e) => setMapWidth(parseInt(e.target.value) || 0)}
+              min="5"
+              max="100"
+              className="size-input"
+            />
+            ×
+            <input
+              type="number"
+              value={mapHeight}
+              onChange={(e) => setMapHeight(parseInt(e.target.value) || 0)}
+              min="5"
+              max="100"
+              className="size-input"
+            />
+            <button onClick={resizeMap} className="btn-small">Resize</button>
           </label>
 
           <span className="editor-info">
@@ -950,7 +1379,7 @@ export default function Editor() {
 
         {/* NPC Inspector - shown when clicking on existing NPC */}
         {tool === TOOLS.NPCS && selectedNpcEntity && (
-          <div className="npc-inspector">
+          <div className="npc-inspector" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
             <div className="inspector-header">
               <h3>Edit NPC</h3>
               <button className="inspector-close" onClick={() => setSelectedNpcEntity(null)}>✕</button>
@@ -977,15 +1406,6 @@ export default function Editor() {
                   onBlur={(e) => updateNpcField('name', e.target.value)}
                   className="inspector-input"
                 />
-              </label>
-              <label className="inspector-checkbox">
-                <input
-                  key={`npc-quest-${selectedNpcEntity?.x}-${selectedNpcEntity?.y}`}
-                  type="checkbox"
-                  defaultChecked={selectedNpcEntity.quest || false}
-                  onChange={(e) => updateNpcField('quest', e.target.checked)}
-                />
-                Has Quest?
               </label>
               <label>
                 Shop ID:
@@ -1085,6 +1505,170 @@ export default function Editor() {
               ))}
             </div>
 
+            {/* Quests */}
+            <div className="inspector-section">
+              <div className="inspector-section-header">
+                <h4>Quests</h4>
+                <button className="btn-small" onClick={addNpcQuest}>+ Add Quest</button>
+              </div>
+              {(selectedNpcEntity.quests || []).map((quest, qIdx) => (
+                <div key={qIdx} className="quest-editor">
+                  <div className="quest-header">
+                    <span className="quest-number">Quest {qIdx + 1}</span>
+                    <button className="btn-small btn-danger" onClick={() => removeNpcQuest(qIdx)}>Remove</button>
+                  </div>
+                  <label>
+                    Title:
+                    <input
+                      type="text"
+                      defaultValue={quest.title || ''}
+                      onBlur={(e) => updateNpcQuest(qIdx, 'title', e.target.value)}
+                      className="inspector-input"
+                      placeholder="e.g., Goblin Problem"
+                    />
+                  </label>
+                  <label>
+                    Description:
+                    <textarea
+                      defaultValue={quest.description || ''}
+                      onBlur={(e) => updateNpcQuest(qIdx, 'description', e.target.value)}
+                      className="inspector-textarea"
+                      rows={3}
+                      placeholder="Quest description..."
+                    />
+                  </label>
+
+                  {/* Requirements */}
+                  <div className="quest-subsection">
+                    <div className="quest-subsection-header">
+                      <span>Requirements</span>
+                      <button className="btn-small btn-tiny" onClick={() => addQuestRequirement(qIdx)}>+ Add</button>
+                    </div>
+                    {(quest.requirements || []).map((req, rIdx) => (
+                      <div key={rIdx} className="requirement-row">
+                        <select
+                          defaultValue={req.type || 'item'}
+                          onChange={(e) => updateNpcQuestRequirement(qIdx, rIdx, 'type', e.target.value)}
+                          className="inspector-select"
+                        >
+                          <option value="item">Item</option>
+                          <option value="kill">Kill Enemy</option>
+                          <option value="gold">Gold</option>
+                        </select>
+                        {req.type === 'kill' ? (
+                          <>
+                            <input
+                              type="text"
+                              defaultValue={req.enemyId || ''}
+                              onBlur={(e) => updateNpcQuestRequirement(qIdx, rIdx, 'enemyId', e.target.value)}
+                              className="inspector-input"
+                              placeholder="Enemy ID (e.g., goblin)"
+                            />
+                            <span>×</span>
+                            <input
+                              type="number"
+                              defaultValue={req.count || 1}
+                              onBlur={(e) => updateNpcQuestRequirement(qIdx, rIdx, 'count', parseInt(e.target.value) || 1)}
+                              className="inspector-input tiny"
+                              min="1"
+                            />
+                          </>
+                        ) : req.type === 'gold' ? (
+                          <>
+                            <input
+                              type="number"
+                              defaultValue={req.amount || 0}
+                              onBlur={(e) => updateNpcQuestRequirement(qIdx, rIdx, 'amount', parseInt(e.target.value) || 0)}
+                              className="inspector-input"
+                              placeholder="Amount"
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <input
+                              type="text"
+                              defaultValue={req.id || ''}
+                              onBlur={(e) => updateNpcQuestRequirement(qIdx, rIdx, 'id', e.target.value)}
+                              className="inspector-input"
+                              placeholder="Item ID (e.g., goblin_ear)"
+                            />
+                            <span>×</span>
+                            <input
+                              type="number"
+                              defaultValue={req.count || 1}
+                              onBlur={(e) => updateNpcQuestRequirement(qIdx, rIdx, 'count', parseInt(e.target.value) || 1)}
+                              className="inspector-input tiny"
+                              min="1"
+                            />
+                          </>
+                        )}
+                        <button className="btn-small btn-danger btn-tiny" onClick={() => removeQuestRequirement(qIdx, rIdx)}>×</button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Rewards */}
+                  <div className="quest-subsection">
+                    <div className="quest-subsection-header">
+                      <span>Rewards</span>
+                    </div>
+                    <label className="inspector-checkbox">
+                      <input
+                        type="checkbox"
+                        defaultChecked={quest.mustReturn !== false}
+                        onChange={(e) => updateNpcQuest(qIdx, 'mustReturn', e.target.checked)}
+                      />
+                      Player must return to complete
+                    </label>
+                    <label>
+                      Gold:
+                      <input
+                        type="number"
+                        defaultValue={quest.rewards?.gold || 0}
+                        onBlur={(e) => updateNpcQuestReward(qIdx, 'gold', parseInt(e.target.value) || 0)}
+                        className="inspector-input"
+                      />
+                    </label>
+                    <label>
+                      XP:
+                      <input
+                        type="number"
+                        defaultValue={quest.rewards?.xp || 0}
+                        onBlur={(e) => updateNpcQuestReward(qIdx, 'xp', parseInt(e.target.value) || 0)}
+                        className="inspector-input"
+                      />
+                    </label>
+                    <div className="quest-rewards-items">
+                      <div className="quest-subsection-header">
+                        <span>Items</span>
+                        <button className="btn-small btn-tiny" onClick={() => addQuestRewardItem(qIdx)}>+ Add Item</button>
+                      </div>
+                      {(quest.rewards?.items || []).map((item, iIdx) => (
+                        <div key={iIdx} className="reward-item-row">
+                          <input
+                            type="text"
+                            defaultValue={item.itemId || ''}
+                            onBlur={(e) => updateQuestRewardItem(qIdx, iIdx, 'itemId', e.target.value)}
+                            className="inspector-input"
+                            placeholder="Item ID"
+                          />
+                          <span>×</span>
+                          <input
+                            type="number"
+                            defaultValue={item.quantity || 1}
+                            onBlur={(e) => updateQuestRewardItem(qIdx, iIdx, 'quantity', parseInt(e.target.value) || 1)}
+                            className="inspector-input tiny"
+                            min="1"
+                          />
+                          <button className="btn-small btn-danger btn-tiny" onClick={() => removeQuestRewardItem(qIdx, iIdx)}>×</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             {/* Position */}
             <div className="inspector-section">
               <div className="inspector-section-header">
@@ -1102,6 +1686,55 @@ export default function Editor() {
             <div className="inspector-actions">
               <button className="btn-small btn-danger" onClick={() => { removeNpcAt(selectedNpcEntity.x, selectedNpcEntity.y); setSelectedNpcEntity(null); }}>
                 🗑️ Delete NPC
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Tile Inspector for Trigger Tool */}
+        {tool === TOOLS.TRIGGERS && selectedTilePos && (
+          <div className="npc-inspector" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+            <div className="inspector-header">
+              <h3>Tile Inspector</h3>
+              <button className="inspector-close" onClick={() => setSelectedTilePos(null)}>✕</button>
+            </div>
+            <div className="inspector-section">
+              <p>Position: ({selectedTilePos.x}, {selectedTilePos.y})</p>
+            </div>
+
+            {/* Triggers at this position */}
+            <div className="inspector-section">
+              <div className="inspector-section-header">
+                <h4>Triggers Here</h4>
+              </div>
+              {getTriggers().filter(t => t.x === selectedTilePos.x && t.y === selectedTilePos.y).map(trigger => (
+                <div key={trigger.id} className="trigger-item">
+                  <div className="trigger-info">
+                    {trigger.connectionId ? (
+                      <span>Exit ID: <strong>"{trigger.connectionId}"</strong> → {MAPS[trigger.targetMap]?.name || trigger.targetMap}</span>
+                    ) : trigger.transition ? (
+                      <span>Exit to {MAPS[trigger.transition.map]?.name || trigger.transition.map}</span>
+                    ) : (
+                      <span>Custom Trigger</span>
+                    )}
+                  </div>
+                  <button className="btn-small btn-danger btn-tiny" onClick={() => removeTriggerAt(selectedTilePos.x, selectedTilePos.y)}>
+                    🗑️
+                  </button>
+                </div>
+              ))}
+              {getTriggers().filter(t => t.x === selectedTilePos.x && t.y === selectedTilePos.y).length === 0 && (
+                <p className="inspector-empty">No triggers here</p>
+              )}
+            </div>
+
+            {/* Add new trigger */}
+            <div className="inspector-section">
+              <div className="inspector-section-header">
+                <h4>Add Trigger</h4>
+              </div>
+              <button className="btn-small" onClick={() => setExitModal({ sourceMap: selectedMapId, sourceX: selectedTilePos.x, sourceY: selectedTilePos.y })}>
+                + Add Exit Point
               </button>
             </div>
           </div>
@@ -1128,31 +1761,13 @@ export default function Editor() {
               : 'Click to place NPCs - Click existing NPC to edit - Right-click to remove - WASD/Arrows to pan'}
           </div>
 
-          {/* Click Menu for Triggers only */}
-          {clickMenu && tool === TOOLS.TRIGGERS && (
-            <div
-              className="click-menu"
-              style={{ left: clickMenu.screenX, top: clickMenu.screenY }}
-            >
-              <div className="click-menu-item" onClick={setExitTrigger}>
-                <span className="menu-icon exit-icon">X</span>
-                Add Exit Point
-              </div>
-              <div className="click-menu-divider"></div>
-              <div className="click-menu-item click-menu-danger" onClick={removeTrigger}>
-                🗑️ Remove Trigger
-              </div>
-              <div className="click-menu-item" onClick={() => setClickMenu(null)}>
-                ✖️ Cancel
-              </div>
-            </div>
-          )}
-
           {/* Click Menu for NPCs */}
           {clickMenu && tool === TOOLS.NPCS && (
             <div
               className="click-menu"
               style={{ left: clickMenu.screenX, top: clickMenu.screenY }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
               <div className="click-menu-item" onClick={() => { setClickMenu(null); setSelectedNpcEntity(getNpcs().find(n => n.x === clickMenu.tileX && n.y === clickMenu.tileY)); }}>
                 <span className="menu-icon npc-menu-icon">✏️</span>
@@ -1173,81 +1788,85 @@ export default function Editor() {
             <div className="modal-overlay" onClick={() => setExitModal(null)}>
               <div className="exit-modal" onClick={(e) => e.stopPropagation()}>
                 <div className="exit-modal-header">
-                  <h2>Create Bidirectional Exit</h2>
+                  <h2>Create Exit</h2>
                   <button className="modal-close" onClick={() => setExitModal(null)}>✕</button>
                 </div>
 
                 <div className="exit-modal-body">
                   <p className="exit-modal-info">
                     Create an exit from <strong>{mapData.name}</strong> ({exitModal.sourceX}, {exitModal.sourceY})
-                    <br />to another map with automatic return path.
                   </p>
 
                   <div className="exit-modal-section">
-                    <h3>1. Select Target Map</h3>
-                    <div className="map-list">
-                      {Object.entries(MAPS).filter(([id]) => id !== selectedMapId).map(([id, m]) => (
-                        <div
-                          key={id}
-                          className={`map-option ${exitModal.selectedTarget === id ? 'selected' : ''}`}
-                          onClick={() => setExitModal({ ...exitModal, selectedTarget: id, showPoints: true })}
-                        >
-                          <div className="map-option-name">{m.name}</div>
-                          <div className="map-option-id">{id}</div>
-                        </div>
-                      ))}
-                    </div>
+                    <label>
+                      Target Map:
+                      <select value={exitModal.targetMap || ''} onChange={(e) => setExitModal({ ...exitModal, targetMap: e.target.value })}>
+                        <option value="">Select map...</option>
+                        {Object.entries(MAPS).filter(([id]) => id !== selectedMapId).map(([id, m]) => (
+                          <option key={id} value={id}>{m.name} ({id})</option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
 
-                  {exitModal.selectedTarget && (
+                  {exitModal.targetMap && (
                     <div className="exit-modal-section">
-                      <h3>2. Select Entry Point on {MAPS[exitModal.selectedTarget].name}</h3>
-                      <div className="entry-point-list">
-                        {/* Current entry point */}
-                        <div
-                          className={`entry-point-option ${exitModal.selectedEntry === 'current' ? 'selected' : ''}`}
-                          onClick={() => setExitModal({ ...exitModal, selectedEntry: 'current', returnX: MAPS[exitModal.selectedTarget].playerStart?.x, returnY: MAPS[exitModal.selectedTarget].playerStart?.y })}
-                        >
-                          <div className="entry-point-name">
-                            Current Entry ({MAPS[exitModal.selectedTarget].playerStart?.x}, {MAPS[exitModal.selectedTarget].playerStart?.y})
-                          </div>
-                          <div className="entry-point-desc">Player spawn point</div>
-                        </div>
+                      <label>
+                        Connection ID:
+                        <input
+                          type="text"
+                          value={exitModal.connectionId || ''}
+                          onChange={(e) => setExitModal({ ...exitModal, connectionId: e.target.value })}
+                          className="inspector-input"
+                          placeholder="e.g., 1, entrance, forest_exit"
+                        />
+                      </label>
+                      <p className="exit-modal-info" style={{ fontSize: '12px', marginTop: '8px' }}>
+                        ℹ️ Exits with the same ID connect to each other. Create another exit with the same ID on the target map to complete the connection.
+                      </p>
 
-                        {/* Existing exits on target map that could be return points */}
-                        {MAPS[exitModal.selectedTarget]?.entities?.filter(e => e.transition).map((entity, idx) => (
-                          <div
-                            key={idx}
-                            className={`entry-point-option ${exitModal.selectedEntry === `existing_${idx}` ? 'selected' : ''}`}
-                            onClick={() => setExitModal({ ...exitModal, selectedEntry: `existing_${idx}`, returnX: entity.transition?.x, returnY: entity.transition?.y })}
-                          >
-                            <div className="entry-point-name">
-                              {entity.transition?.map === selectedMapId
-                                ? `↩️ Back to ${mapData.name} (${entity.transition?.x}, ${entity.transition?.y})`
-                                : `Exit to ${MAPS[entity.transition?.map]?.name || entity.transition?.map} (${entity.transition?.x}, ${entity.transition?.y})`
-                              }
+                      {/* Show existing exits with this ID on target map */}
+                      {exitModal.connectionId && (
+                        <div style={{ marginTop: '12px' }}>
+                          <p style={{ fontSize: '13px', marginBottom: '8px' }}>
+                            {MAPS[exitModal.targetMap].entities?.filter(e => e.connectionId === exitModal.connectionId).length > 0
+                              ? `✓ ${MAPS[exitModal.targetMap].entities?.filter(e => e.connectionId === exitModal.connectionId).length} exit(s) with ID "${exitModal.connectionId}" on target map`
+                              : `No exits with ID "${exitModal.connectionId}" on target map yet`}
+                          </p>
+                          {MAPS[exitModal.targetMap].entities?.filter(e => e.connectionId === exitModal.connectionId).map((e, idx) => (
+                            <div key={idx} style={{ fontSize: '12px', color: '#4ecc99' }}>
+                              → At position ({e.x}, {e.y})
                             </div>
-                            <div className="entry-point-desc">Existing connection</div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="exit-modal-footer">
-                        {exitModal.selectedEntry && (
-                          <button
-                            className="btn-confirm"
-                            onClick={() => confirmExit(
-                              exitModal.selectedTarget,
-                              exitModal.returnX || MAPS[exitModal.selectedTarget].playerStart?.x,
-                              exitModal.returnY || MAPS[exitModal.selectedTarget].playerStart?.y,
-                              exitModal.sourceX,
-                              exitModal.sourceY
-                            )}
-                          >
-                            ✓ Create Bidirectional Exit
-                          </button>
-                        )}
+                          ))}
                         </div>
+                      )}
+
+                      <button
+                        className="btn-confirm"
+                        onClick={() => {
+                          if (!exitModal.targetMap || !exitModal.connectionId) return;
+                          const exitTrigger = {
+                            type: 'trigger',
+                            id: `exit_${selectedMapId}_${exitModal.connectionId}_${Date.now()}`,
+                            x: exitModal.sourceX,
+                            y: exitModal.sourceY,
+                            dialogue: `To ${MAPS[exitModal.targetMap].name}`,
+                            connectionId: exitModal.connectionId,
+                            targetMap: exitModal.targetMap,
+                          };
+                          const currentEntities = [...(mapData.entities || [])];
+                          const existingIndex = currentEntities.findIndex(e => e.x === exitModal.sourceX && e.y === exitModal.sourceY && e.connectionId);
+                          if (existingIndex >= 0) {
+                            currentEntities.splice(existingIndex, 1);
+                          }
+                          currentEntities.push(exitTrigger);
+                          setMapData({ ...mapData, entities: currentEntities });
+                          setExitModal(null);
+                        }}
+                        disabled={!exitModal.connectionId}
+                      >
+                        ✓ Create Exit
+                      </button>
                     </div>
                   )}
                 </div>

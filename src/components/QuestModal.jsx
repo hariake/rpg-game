@@ -1,4 +1,4 @@
-import { useGame, getQuestDef } from '../hooks/useGameState';
+import { useGame } from '../hooks/useGameState';
 
 export default function QuestModal() {
   const { state, dispatch } = useGame();
@@ -21,46 +21,44 @@ export default function QuestModal() {
             <div className="no-quests">No active quests</div>
           )}
 
-          {state.quests.map(quest => {
-            const def = getQuestDef(quest.id);
-            if (!def) return null;
+          {state.quests.map(quest => (
+            <div
+              key={quest.id}
+              className={`quest-entry ${quest.completed ? 'completed' : ''} ${quest.turnedIn ? 'turned-in' : ''}`}
+            >
+              <h4>{quest.title}</h4>
+              {quest.description && (
+                <div className="quest-description">{quest.description}</div>
+              )}
 
-            return (
-              <div
-                key={quest.id}
-                className={`quest-entry ${quest.completed ? 'completed' : ''} ${quest.turnedIn ? 'turned-in' : ''}`}
-              >
-                <h4>{def.title}</h4>
-
-                <div className="quest-objectives">
-                  {quest.objectives.map((obj, i) => (
-                    <div key={i} className="quest-objective">
-                      <span className="objective-label">{obj.label}</span>
-                      <span className="objective-progress">
-                        {obj.current} / {obj.required}
-                      </span>
-                      <div className="progress-bar">
-                        <div
-                          className="progress-fill"
-                          style={{ width: `${Math.min((obj.current / obj.required) * 100, 100)}%` }}
-                        />
-                      </div>
+              <div className="quest-objectives">
+                {quest.objectives.map((obj, i) => (
+                  <div key={i} className="quest-objective">
+                    <span className="objective-label">{obj.label}</span>
+                    <span className="objective-progress">
+                      {obj.current} / {obj.required}
+                    </span>
+                    <div className="progress-bar">
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${Math.min((obj.current / obj.required) * 100, 100)}%` }}
+                      />
                     </div>
-                  ))}
-                </div>
-
-                {quest.turnedIn && (
-                  <div className="quest-status quest-turned-in">Completed</div>
-                )}
-                {quest.completed && !quest.turnedIn && def.turnIn && (
-                  <div className="quest-status quest-return">Return to {def.turnIn.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</div>
-                )}
-                {quest.completed && !quest.turnedIn && !def.turnIn && (
-                  <div className="quest-status quest-auto-done">Rewards Claimed</div>
-                )}
+                  </div>
+                ))}
               </div>
-            );
-          })}
+
+              {quest.turnedIn && (
+                <div className="quest-status quest-turned-in">Completed</div>
+              )}
+              {quest.completed && !quest.turnedIn && quest.mustReturn && (
+                <div className="quest-status quest-return">Return to quest giver</div>
+              )}
+              {quest.completed && !quest.turnedIn && !quest.mustReturn && (
+                <div className="quest-status quest-auto-done">Rewards Claimed</div>
+              )}
+            </div>
+          ))}
         </div>
       </div>
     </div>

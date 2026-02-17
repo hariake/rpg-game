@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useGame, getItemDef, getQuestDef } from './useGameState';
+import { useGame, getItemDef } from './useGameState';
 import { useCombat } from './useCombat';
 import { getMapData } from '../components/MapCanvas';
 
@@ -59,7 +59,7 @@ export function useMapInteractions() {
     }
   }, [dispatch, currentMap]);
 
-  const handleStepOnTile = useCallback((x, y, isBump) => {
+  const handleStepOnTile = useCallback((x, y, isBump, fromX, fromY) => {
     const mapData = getMapData(currentMap);
     if (!mapData) return;
 
@@ -68,6 +68,13 @@ export function useMapInteractions() {
       e => e.x === x && e.y === y && !removedEntities.includes(e.id)
     );
     if (!entity) return;
+
+    // For exit triggers (with connectionId or transition), only trigger when ENTERING the tile
+    const isExitTrigger = entity.type === 'trigger' && (entity.connectionId || entity.transition);
+    if (isExitTrigger && (fromX === undefined || fromY === undefined || (fromX === x && fromY === y))) {
+      // Player spawned on this tile or is already standing on it, don't trigger exit
+      return;
+    }
 
     // --- Item pickup ---
     if (entity.type === 'item') {
@@ -102,22 +109,36 @@ export function useMapInteractions() {
 
     // --- NPC interaction ---
     if (entity.type === 'npc') {
-      // Check for quest turn-in first
+      // Check for quest turn-in
       const completedQuest = state.quests.find(q => {
         if (!q.completed || q.turnedIn) return false;
-        const qDef = getQuestDef(q.id);
-        return qDef && qDef.turnIn === entity.id;
+        // Check if this NPC has this quest (for turn-in)
+        if (!entity.quests || !Array.isArray(entity.quests)) return false;
+        return entity.quests.some(npcQuest => npcQuest.id === q.id && q.mustReturn !== false);
       });
 
       if (completedQuest) {
-        const qDef = getQuestDef(completedQuest.id);
-        dispatch({ type: 'COMPLETE_QUEST', questId: completedQuest.id });
+        const rewards = questToTurnIn.rewards || {};
+
+        // Give rewards
+        if (rewards.xp) dispatch({ type: 'ADD_XP', amount: rewards.xp });
+        if (rewards.gold) dispatch({ type: 'ADD_GOLD', amount: rewards.gold });
+        if (rewards.items) {
+          for (const item of rewards.items) {
+            const itemId = typeof item === 'string' ? item : item.itemId;
+            const quantity = typeof item === 'string' ? 1 : item.quantity;
+            dispatch({ type: 'ADD_ITEM', itemId, quantity });
+          }
+        }
+
+        dispatch({ type: 'TURN_IN_QUEST', questId: questToTurnIn.id });
 
         const rewardParts = [];
-        if (qDef.rewards.xp) rewardParts.push(`${qDef.rewards.xp} XP`);
-        if (qDef.rewards.gold) rewardParts.push(`${qDef.rewards.gold} gold`);
-        if (qDef.rewards.items) {
-          for (const itemId of qDef.rewards.items) {
+        if (rewards.xp) rewardParts.push(`${rewards.xp} XP`);
+        if (rewards.gold) rewardParts.push(`${rewards.gold} gold`);
+        if (rewards.items) {
+          for (const item of rewards.items) {
+            const itemId = typeof item === 'string' ? item : item.itemId;
             const def = getItemDef(itemId);
             rewardParts.push(def?.name || itemId);
           }
@@ -141,14 +162,21 @@ export function useMapInteractions() {
           return { ...choice, enabled: false, disabledReason: `Not enough gold (need ${choice.requireGold})` };
         }
         return { ...choice, enabled: true };
-      });
+      }) || [];
 
-      // Check if NPC has a quest to offer (string quest ID)
-      let questId = null;
-      if (typeof entity.quest === 'string') {
-        const alreadyHas = state.quests.some(q => q.id === entity.quest);
-        if (!alreadyHas) {
-          questId = entity.quest;
+      // Add quest choices from NPC's quests array
+      if (entity.quests && Array.isArray(entity.quests)) {
+        for (const quest of entity.quests) {
+          // Check if player already has this quest
+          const alreadyHas = state.quests.some(q => q.id === quest.id);
+          if (!alreadyHas && quest.title) {
+            choices.push({
+              text: quest.title,
+              questChoice: true,
+              questData: quest,
+              enabled: true,
+            });
+          }
         }
       }
 
@@ -158,7 +186,6 @@ export function useMapInteractions() {
           text: entity.dialogue,
           choices: choices || [],
           entityId: entity.id,
-          questId,
         },
       });
       return;
@@ -222,8 +249,32 @@ export function useMapInteractions() {
 
       // Show dialogue
       if (entity.dialogue) {
-        // Check for map transition
-        if (entity.transition) {
+        // Check for map transition (new connectionId system or old transition system)
+        if (entity.connectionId && entity.targetMap) {
+          // New connection ID system - find matching exit on target map
+          const targetMapData = getMapData(entity.targetMap);
+          const matchingExit = targetMapData?.entities?.find(
+            e => e.connectionId === entity.connectionId && e.x !== undefined && e.y !== undefined
+          );
+
+          if (matchingExit) {
+            dispatch({
+              type: 'SET_DIALOGUE',
+              dialogue: {
+                text: entity.dialogue,
+                onClose: () => {
+                  dispatch({ type: 'CLEAR_DIALOGUE' });
+                  dispatch({ type: 'SET_MAP', mapId: entity.targetMap, x: matchingExit.x, y: matchingExit.y });
+                },
+              },
+            });
+          } else {
+            // No matching exit found - just show dialogue without transition option
+            console.warn(`No exit found with connectionId "${entity.connectionId}" on map "${entity.targetMap}"`);
+            dispatch({ type: 'SET_DIALOGUE', dialogue: { text: entity.dialogue + ' (Connection not found!)' } });
+          }
+        } else if (entity.transition) {
+          // Old transition system (backwards compatibility)
           dispatch({
             type: 'SET_DIALOGUE',
             dialogue: {

@@ -59,7 +59,14 @@ export function useMapMovement(onStepOnTile, enemyPositions = [], onBumpEnemy, o
     // Check tile walkability
     const tileId = getEffectiveTile(mapData, newX, newY);
     const tileDef = TILE_TYPES[tileId];
-    if (!tileDef || !tileDef.walkable) return;
+
+    // Check for decoration at this position
+    const decorationId = mapData.decorations?.[newY]?.[newX];
+    const decorationDef = decorationId ? TILE_TYPES[decorationId] : null;
+
+    // Use decoration's walkability if present, otherwise use base tile's walkability
+    const walkableTile = decorationDef ? decorationDef.walkable : tileDef?.walkable;
+    if (walkableTile === false) return;
 
     // Check if an NPC blocks movement (static positions)
     const blockingNpc = mapData.entities.find(
@@ -67,7 +74,7 @@ export function useMapMovement(onStepOnTile, enemyPositions = [], onBumpEnemy, o
     );
 
     if (blockingNpc) {
-      if (onStepOnTile) onStepOnTile(newX, newY, true);
+      if (onStepOnTile) onStepOnTile(newX, newY, true, playerPos.x, playerPos.y);
       return;
     }
 
@@ -106,7 +113,7 @@ export function useMapMovement(onStepOnTile, enemyPositions = [], onBumpEnemy, o
     requestAnimationFrame(animate);
 
     // Trigger tile interaction
-    if (onStepOnTile) onStepOnTile(newX, newY, false);
+    if (onStepOnTile) onStepOnTile(newX, newY, false, fromX, fromY);
   }, [playerPos, currentMap, dispatch, dialogue, modalOpen, getEffectiveTile, onStepOnTile, state.removedEntities, enemyPositions, onBumpEnemy]);
 
   const processKeys = useCallback(() => {

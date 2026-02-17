@@ -304,5 +304,14 @@
     "usable": false,
     "equippable": false,
     "stackable": false
+  },
+  {
+    "id": "vanakivi",
+    "name": "Vanakivi",
+    "type": "quest",
+    "description": "An ancient stone with mysterious markings. Said to be a relic of the old world.",
+    "usable": false,
+    "equippable": false,
+    "stackable": false
   }
 ]
